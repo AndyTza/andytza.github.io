@@ -115,6 +115,24 @@ a{color:#8cc4ff}
 #help table td{padding:3px 10px 3px 0}
 #help h3{margin:0 0 10px;font-size:14px}
 
+#diagrams{position:absolute;top:0;right:0;bottom:0;width:42%;display:none;flex-direction:column;background:var(--panel);border-left:1px solid var(--line)}
+.app.diag #main{right:42%}
+.app.diag #diagrams{display:flex}
+.plotbox{position:relative;flex:1 1 0;min-height:0;display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
+.plotbox .ph2{display:flex;align-items:center;gap:6px;padding:5px 8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.plotbox .ph2 select{font-size:11.5px;padding:2px 3px;max-width:40%}
+.plotbox .pcount{margin-left:auto;font-size:11.5px}
+.plotbox canvas{flex:1 1 0;min-height:0;width:100%;display:block;cursor:crosshair;touch-action:none}
+.ptip{position:absolute;pointer-events:none;background:rgba(10,13,18,.96);border:1px solid var(--line);border-radius:5px;padding:4px 7px;font-size:11.5px;display:none;z-index:4;white-space:nowrap;line-height:1.4}
+.dfoot{display:flex;align-items:center;gap:10px;padding:6px 8px;font-size:12px;flex-wrap:wrap}
+.dfoot .grow{flex:1}
+.selwrap{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.seltab{width:100%;border-collapse:collapse;font-size:11.5px}
+.seltab th{color:var(--muted);font-weight:500;text-align:right;padding:3px 5px;position:sticky;top:0;background:var(--panel2)}
+.seltab td{text-align:right;padding:2px 5px;border-top:1px solid var(--line);cursor:pointer}
+.seltab th:first-child,.seltab td:first-child{text-align:left}
+.seltab tr:hover td{background:var(--panel2)}
+.starbox{margin-top:6px;padding:5px 7px;border:1px solid #1e6f80;border-radius:5px;background:#0f1c22;font-size:11.5px}
 @media (max-width:1150px){
   .app{grid-template-columns:240px minmax(0,1fr)}
   aside.right{grid-column:1 / -1;border-left:0;border-top:1px solid var(--line);max-height:none}
@@ -128,10 +146,10 @@ a{color:#8cc4ff}
   <h1>Gaia20ehk field</h1>
   <span class="sub">DECaPS2 vs Rubin LSST (DP2) · PSF-matched difference imaging in i, z, y</span>
   <span class="sub mono" id="hdrCoord"></span>
-  <div class="hright"><div id="zoombar"><button id="zIn" title="zoom in (+)">+</button><button id="zOut" title="zoom out (−)">−</button><button id="zFit" title="fit field (r)">fit</button></div><button id="bareBtn" title="hide the side panels to enlarge the images (u)">Hide controls</button><button id="helpBtn" title="keyboard shortcuts">Keys&nbsp;?</button></div>
+  <div class="hright"><button id="diagBtn" class="toggle on" title="colour-magnitude and colour-colour diagrams (g)">Diagrams</button><div id="zoombar"><button id="zIn" title="zoom in (+)">+</button><button id="zOut" title="zoom out (−)">−</button><button id="zFit" title="fit field (r)">fit</button></div><button id="bareBtn" title="hide the side panels to enlarge the images (u)">Hide controls</button><button id="helpBtn" title="keyboard shortcuts">Keys&nbsp;?</button></div>
 </header>
 
-<div class="app">
+<div class="app diag">
 <aside id="left">
   <section><h2>Field</h2>
     <div class="seg" id="segField"><button data-v="core">60″ · 0.2″/px</button><button data-v="wide">6′ · 0.4″/px</button></div>
@@ -170,12 +188,14 @@ a{color:#8cc4ff}
     <label class="ck"><input type="checkbox" id="ovCands">flagged changes (C#)</label>
     <label class="ck"><input type="checkbox" id="ovStars">matched stars with |Δm| ≥</label>
     <div class="row"><label></label><input type="range" id="starThr" min="0.05" max="1" step="0.01"><span class="val mono" id="starThrV"></span></div>
+    <label class="ck"><input type="checkbox" id="ovPhot">photutils detections</label>
     <label class="ck"><input type="checkbox" id="ovCross">linked crosshair</label>
     <label class="ck"><input type="checkbox" id="ovScale">scale bar &amp; compass</label>
   </section>
-  <section><h2>Clicking</h2>
-    <label class="ck"><input type="checkbox" id="clickPin">click drops a pin</label>
-    <label class="ck"><input type="checkbox" id="snap">snap pin to nearest peak (≤ 0.8″)</label>
+  <section><h2>Clicking on an image</h2>
+    <div class="seg" id="segClick"><button data-v="select">selects a star</button><button data-v="pin">drops a pin</button></div>
+    <p class="hint">Select mode: click the nearest photutils star; shift-click adds; shift-drag draws a selection box.</p>
+    <label class="ck"><input type="checkbox" id="snap">snap pins to nearest peak (≤ 0.8″)</label>
   </section>
   <section><h2>Go to RA, Dec</h2>
     <div class="row"><input type="text" id="gotoTxt" class="grow mono" placeholder="116.85475 -34.15899 or 07:47:25.1 -34:09:32"></div>
@@ -186,12 +206,21 @@ a{color:#8cc4ff}
 
 <div id="stage">
   <div id="main"></div>
+  <div id="diagrams">
+    <div class="plotbox" id="pb1"><div class="ph2"><select class="qy"></select> vs <select class="qx"></select><span class="pcount"></span></div><canvas></canvas><div class="ptip"></div></div>
+    <div class="plotbox" id="pb2"><div class="ph2"><select class="qy"></select> vs <select class="qx"></select><span class="pcount"></span></div><canvas></canvas><div class="ptip"></div></div>
+    <div class="dfoot"><label class="ck inl"><input type="checkbox" id="ccOnly">colour-colour quality sample only</label><span class="grow muted small">drag: box · shift: add · click: centre</span><button id="clearSel2">Clear selection</button></div>
+  </div>
   <div id="toast"></div>
   <div id="err" hidden><div id="errBody"></div></div>
 </div>
 
 <aside id="right" class="right">
   <section><h2>Cursor</h2><div id="readout" class="mono readout"></div></section>
+  <section><h2>Selected stars <span class="muted" id="selCount"></span></h2>
+    <div class="pinbar"><button id="selCopy">Copy CSV</button><button id="selDl">Download</button><button id="selPin">Pin all</button><button id="selClear">Clear</button></div>
+    <div id="selList"></div>
+  </section>
   <section><h2>Pins <span class="muted" id="pinCount"></span></h2>
     <div class="pinbar"><button id="copyAll">Copy all (CSV)</button><button id="dlCsv">Download CSV</button><button id="clearPins">Clear</button></div>
     <div id="pinList"></div>
@@ -213,6 +242,9 @@ a{color:#8cc4ff}
     <tr><td><kbd>p</kbd></td><td>pin the position under the cursor</td></tr>
     <tr><td><kbd>c</kbd></td><td>copy RA, Dec under the cursor</td></tr>
     <tr><td><kbd>u</kbd></td><td>hide / show the side panels</td></tr>
+    <tr><td><kbd>g</kbd></td><td>show / hide the colour-magnitude and colour-colour diagrams</td></tr>
+    <tr><td>diagram: drag · shift-drag · click</td><td>select a box · add a box · select one star and centre the images on it</td></tr>
+    <tr><td>image (select mode): click · shift</td><td>select the nearest star · add to the selection / shift-drag for a box</td></tr>
     <tr><td>drag · scroll · click</td><td>pan · zoom · drop a pin (or select one)</td></tr>
   </table>
   <p class="muted small" style="margin:10px 0 0">Click anywhere or press <kbd>Esc</kbd> to close.</p>
@@ -264,14 +296,16 @@ const S = {
   blink: false, blinkMs: 700, phase: 0,
   fn: 'asinh', black: -1.5, white: 300, soft: 3, cmap: 'gray',
   dlim: 8, dcmap: 'red–blue',
-  show: {target: true, pins: true, cands: true, stars: false, cross: true, scale: true},
-  starThr: 0.25, clickPin: true, snap: true,
+  show: {target: true, pins: true, cands: true, stars: false, cross: true, scale: true, phot: false},
+  starThr: 0.25, clickPin: true, snap: true, diag: true, clickMode: 'select', ccOnly: true,
 };
 let META = null;
 const DATA = {core: {}, wide: {}}, PENDING = {}, APSIG = {core: {}, wide: {}};
 const STARPIX = {core: {}, wide: {}}, CANDPIX = {core: [], wide: []};
 const view = {cx: 0, cy: 0, zoom: 1, moved: false};
 let panels = [], hover = null, lastPanel = null, pins = [], selPin = null, flashAt = null, blinkTimer = null;
+let SD = null, sel = new Set(), hoverStar = -1, plots = [], boxSel = null;
+const STARPOS = {core: null, wide: null}, QV = {};
 
 // ---------------------------------------------------------------- geometry
 const F = (fk = S.field) => META.fields[fk];
@@ -525,6 +559,32 @@ function drawOverlays(ctx, p, L) {
     for (const {c, u, v} of CANDPIX[S.field]) { if (!inField(u, v, f)) continue; const [x, y] = d2s(p, u, v); if (!vis(x, y)) continue; ring(x, y, r); ctx.fillText(c.id, x + r * 0.75 + 2, y - r * 0.75 - 1); }
     ctx.setLineDash([]);
   }
+  if (SD) {                                                    // photutils detections, selection, hovered star
+    const P = STARPOS[S.field], c = SD.col;
+    if (S.show.phot) {
+      const r = Math.max(3, 0.9 * arc);
+      for (let k = 0; k < SD.n; k++) {
+        const u = P[2 * k], v = P[2 * k + 1]; if (!inField(u, v, f)) continue;
+        const [x, y] = d2s(p, u, v); if (!vis(x, y)) continue;
+        ctx.strokeStyle = c.cc[k] ? (light ? 'rgba(14,116,144,.8)' : 'rgba(125,211,252,.75)') : (light ? 'rgba(100,100,100,.6)' : 'rgba(160,170,185,.45)');
+        ctx.lineWidth = 1; ring(x, y, r);
+      }
+    }
+    if (sel.size) {
+      ctx.strokeStyle = light ? '#0e7490' : '#22d3ee'; ctx.lineWidth = 1.8; const r = Math.max(6, 1.5 * arc);
+      for (const k of sel) { const u = P[2 * k], v = P[2 * k + 1]; if (!inField(u, v, f)) continue; const [x, y] = d2s(p, u, v); if (vis(x, y)) ring(x, y, r); }
+    }
+    if (hoverStar >= 0) {
+      const u = P[2 * hoverStar], v = P[2 * hoverStar + 1];
+      if (inField(u, v, f)) { const [x, y] = d2s(p, u, v); ctx.strokeStyle = light ? '#000' : '#fff'; ctx.lineWidth = 2.2; ring(x, y, Math.max(10, 2.2 * arc)); }
+    }
+    if (boxSel && boxSel.panel === p) {
+      const [x0, y0] = d2s(p, boxSel.u0, boxSel.v0), [x1, y1] = d2s(p, boxSel.u1, boxSel.v1);
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = light ? '#0e7490' : '#22d3ee'; ctx.lineWidth = 1.3;
+      ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); ctx.setLineDash([]);
+    }
+    ctx.lineWidth = 1.3;
+  }
   if (S.show.target) {
     const c = (f.n - 1) / 2, [x, y] = d2s(p, c, c), g = Math.max(6, 1.6 * arc), l = Math.max(11, 2.6 * arc);
     if (vis(x, y)) { ctx.strokeStyle = C.tgt; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x + g, y); ctx.lineTo(x + g + l, y); ctx.moveTo(x, y + g); ctx.lineTo(x, y + g + l); ctx.stroke(); ctx.lineWidth = 1.3; }
@@ -571,24 +631,38 @@ function drawOverlays(ctx, p, L) {
 // ---------------------------------------------------------------- interaction
 function attachEvents(p) {
   const cv = p.canvas; let down = null;
-  cv.addEventListener('pointerdown', e => { if (e.button !== 0) return; cv.setPointerCapture(e.pointerId); down = {x: e.offsetX, y: e.offsetY, cx: view.cx, cy: view.cy, moved: false}; });
+  cv.addEventListener('pointerdown', e => { if (e.button !== 0) return; cv.setPointerCapture(e.pointerId); down = {x: e.offsetX, y: e.offsetY, cx: view.cx, cy: view.cy, moved: false, shift: e.shiftKey, box: e.shiftKey && S.clickMode === 'select' && !!SD}; });
   cv.addEventListener('pointermove', e => {
     lastPanel = p;
     if (down) {
       const dx = e.offsetX - down.x, dy = e.offsetY - down.y;
       if (!down.moved && Math.hypot(dx, dy) > 4) down.moved = true;
-      if (down.moved) { view.cx = down.cx - dx / view.zoom; view.cy = down.cy - dy / view.zoom; view.moved = true; clampView(); }
+      if (down.moved && down.box) {
+        const s2d = (sx, sy) => [(sx - p.W / 2) / view.zoom + view.cx, (sy - p.H / 2) / view.zoom + view.cy];
+        const [u0, v0] = s2d(down.x, down.y), [u1, v1] = s2d(e.offsetX, e.offsetY); boxSel = {panel: p, u0, v0, u1, v1};
+      } else if (down.moved) { view.cx = down.cx - dx / view.zoom; view.cy = down.cy - dy / view.zoom; view.moved = true; clampView(); }
     }
     setHover(p, e.offsetX, e.offsetY);
   });
-  cv.addEventListener('pointerup', e => { if (down && !down.moved) onClick(p, e.offsetX, e.offsetY); down = null; });
+  cv.addEventListener('pointerup', e => {
+    if (down && down.box && down.moved && boxSel) { selectBoxOnImage(boxSel, down.shift); boxSel = null; requestDraw(); }
+    else if (down && !down.moved) onClick(p, e.offsetX, e.offsetY, e);
+    down = null;
+  });
   cv.addEventListener('pointercancel', () => { down = null; });
   cv.addEventListener('pointerleave', () => { if (!down) { hover = null; updateReadout(); requestDraw(); } });
   cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(p, e.offsetX, e.offsetY, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, {passive: false});
 }
 function setHover(p, sx, sy) {
   const u = (sx - p.W / 2) / view.zoom + view.cx, v = (sy - p.H / 2) / view.zoom + view.cy;
-  hover = inField(u, v) ? {u, v} : null; updateReadout(); requestDraw();
+  hover = inField(u, v) ? {u, v} : null;
+  if (SD) {                                                    // nearest photutils star links the image to the diagrams
+    let k = -1;
+    if (hover) { const P = STARPOS[S.field], rmax = Math.max(1.0 / F().pix, 8 / view.zoom); let best = rmax * rmax;
+      for (let q = 0; q < SD.n; q++) { const du = P[2 * q] - u, dv = P[2 * q + 1] - v, d = du * du + dv * dv; if (d < best) { best = d; k = q; } } }
+    if (k !== hoverStar) { hoverStar = k; drawPlots(); }
+  }
+  updateReadout(); requestDraw();
 }
 function zoomAt(p, sx, sy, k) {
   const z0 = view.zoom, u = (sx - p.W / 2) / z0 + view.cx, v = (sy - p.H / 2) / z0 + view.cy;
@@ -615,12 +689,19 @@ function snapTo(fk, band, L, u, v) {
   for (let y = bv - rc; y <= bv + rc; y++) for (let x = bu - rc; x <= bu + rc; x++) { const w = sign * (a[y * n + x] - bg); if (w > 0 && Number.isFinite(w)) { sw += w; su += w * x; sv += w * y; } }
   return sw > 0 ? [su / sw, sv / sw] : [bu, bv];
 }
-function onClick(p, sx, sy) {
+function onClick(p, sx, sy, ev) {
   const f = F(); let u = (sx - p.W / 2) / view.zoom + view.cx, v = (sy - p.H / 2) / view.zoom + view.cy;
   if (!inField(u, v)) return;
   const hit = S.show.pins && pins.find(pn => { const [pu, pv] = sky2pix(pn.ra, pn.dec, f); return Math.hypot((pu - u) * view.zoom, (pv - v) * view.zoom) < 9; });
   if (hit) { selectPin(hit.id); return; }
-  if (!S.clickPin) return;
+  if (S.clickMode === 'select' && SD) {
+    const P = STARPOS[S.field], rmax = Math.max(1.0 / f.pix, 8 / view.zoom); let best = rmax * rmax, kk = -1;
+    for (let q = 0; q < SD.n; q++) { const du = P[2 * q] - u, dv = P[2 * q + 1] - v, d = du * du + dv * dv; if (d < best) { best = d; kk = q; } }
+    const add = ev && ev.shiftKey;
+    if (kk >= 0) { if (add) { sel.has(kk) ? sel.delete(kk) : sel.add(kk); } else sel = new Set([kk]); }
+    else if (!add) sel = new Set();
+    selChanged(); return;
+  }
   pinAt(p, u, v);
 }
 function pinAt(p, u, v) {
@@ -697,7 +778,7 @@ function centreOn(ra, dec) {
 // ---------------------------------------------------------------- candidates & about
 function renderCands() {
   const c = META.candidates, s = META.stars;
-  $('#candHint').innerHTML = `Matched stars whose 1.2″-aperture Δm differs from the band median by more than max(6σ, 0.3 mag): thresholds ${BANDS.map(b => `${b} ${s[b].threshold.toFixed(2)}`).join(', ')} mag. Single-band flags, not vetted; <b>*</b> marks the flagged band. Click to centre.`;
+  $('#candHint').innerHTML = `Stars whose photutils PSF Δm (Rubin − DECaPS2, both errors < 0.05 mag) differs from the band median by more than max(6σ, 0.3 mag): thresholds ${BANDS.map(b => `${b} ${s[b].threshold.toFixed(2)}`).join(', ')} mag. Single-band flags, not vetted; <b>*</b> marks the flagged band. Click to centre.`;
   $('#candList').innerHTML = c.map(x => `<div class="cand" data-ra="${x.ra}" data-dec="${x.dec}" data-band="${x.flagged[0]}"><span class="cid">${x.id}</span>
       <span class="cdm mono">${BANDS.map(b => x.dm[b] == null ? `${b} —` : (x.flagged.includes(b) ? `<b>${b} ${sgn(x.dm[b], 2)}*</b>` : `${b} ${sgn(x.dm[b], 2)}`)).join('  ')}</span>
       <button data-act="pin">pin</button></div>`).join('') || '<p class="empty">none</p>';
@@ -709,11 +790,12 @@ function buildAbout() {
     <p>Gaia20ehk, RA ${t.ra.toFixed(6)}, Dec ${t.dec.toFixed(6)} (${fsex(t.ra, t.dec)}), ICRS. Row 0 is north and column 0 is east in every image.</p>
     <table><tr><th>band</th><th>Δm 60″</th><th>Δm 6′</th><th>stars σ</th><th>N</th></tr>
     ${BANDS.map(b => `<tr><td>${esc(B[b].label)}</td><td>${sgn(B[b].target_dmag.core, 2)}</td><td>${sgn(B[b].target_dmag.wide, 2)}</td><td>${B[b].star_scatter.toFixed(3)}</td><td>${B[b].n_stars}</td></tr>`).join('')}</table>
-    <p class="muted small">Δm = LSST − DECaPS2 for the target (positive = fainter in LSST); "stars σ" is the robust scatter of Δm for the N matched stars in the 6′ field.</p>
+    <p class="muted small">Δm = LSST − DECaPS2 for the target (positive = fainter in LSST); "stars σ" is the robust scatter of the photutils PSF Δm (Rubin − DECaPS2) for the N matched stars within 6′.</p>
     <ul>
       <li><b>Rubin LSST</b>: DP2 LSSTCam visit images in nJy. i = ${esc(B.i.lsst_epochs.core)} for the 60″ field and ${esc(B.i.lsst_epochs.wide)} alone for the 6′ field; z = ${esc(B.z.lsst_epochs.core)}; y = ${esc(B.y.lsst_epochs.core)} (UT). Resampled to north-up tangent-plane grids on the target at 0.2″/px; the 6′ field is binned 2×2 to 0.4″/px for this page. LSST covers ${BANDS.map(b => Math.round(100 * META.stats.wide[b].lsst.cover) + '%').join(', ')} of the 6′ field in i, z, y.</li>
       <li><b>DECaPS2</b>: i, z, Y coadd cutouts from the Legacy Surveys viewer (layer decaps2, 0.262″/px), resampled to the same grids and re-registered to LSST with an affine fit to matched star centroids (≈30 mas scatter). The cutout header carries no observation dates.</li>
       <li><b>PSF and flux matching</b>: one 11×11-pixel convolution kernel per band, every kernel pixel a free parameter, plus a constant background, fitted by least squares on bright unsaturated stars (<a href="https://arxiv.org/abs/0802.1273" target="_blank" rel="noopener">Bramich 2008, arXiv:0802.1273</a>). The sharper image is convolved to the broader one, so both layers sit on the LSST nJy scale (60″: ${BANDS.map(b => `${b} ${B[b].psf_match.core.startsWith('LSST') ? 'LSST' : 'DECaPS2'} convolved`).join(', ')}).</li>
+      <li><b>Stars and diagrams</b>: PSF photometry with ${esc(META.phot ? META.phot.software : 'photutils')}: DAOStarFinder detection at 5σ, an empirical PSF (EPSFBuilder, 4× oversampled) from bright isolated unsaturated stars, IterativePSFPhotometry with grouped fits, an annulus local background and a residual-image detection pass, and a 3″ aperture correction. Rubin is tied to DECam with one zero point per visit (${META.phot ? Object.entries(META.phot.zeropoints).map(([k, v]) => `${k} ${sgn(v, 3)}`).join(', ') : ''}) from matched DECaPS2 stars outside a DECaPS2 region that is offset by about 0.1 mag. The colour-colour quality sample keeps unsaturated stars with clean fits in i, z and y and colour errors below 0.10 mag (${META.phot ? META.phot.n_cc : ''} stars). Reddening vectors use the DES DR1 coefficients R_i = 1.569, R_z = 1.196, R_Y = 1.048 (<a href="https://arxiv.org/abs/1801.03181" target="_blank" rel="noopener">arXiv:1801.03181</a>); DECaPS2 epochs span 2016–2019 (<a href="https://arxiv.org/abs/2206.11909" target="_blank" rel="noopener">arXiv:2206.11909</a>).</li>
       <li>Pins and the table use 1.2″-radius apertures with a 3–5″ sky annulus; ΔF significance comes from the scatter of random apertures on the difference image.</li>
       <li>Caveats: saturated star cores leave residuals; the LSST y visit has diagonal streaks along its detector rows; LSST bands were taken on different nights; values are stored as float16 (≈0.05% precision).</li>
     </ul>`;
@@ -760,8 +842,9 @@ function syncUI() {
   $('#dlimV').textContent = '±' + fsig(S.dlim); $('#dlimV').title = `±${fv(S.dlim * st.diff.sig)} nJy/px`;
   $('#softRow').style.display = S.fn === 'asinh' ? '' : 'none';
   $('#starThrV').textContent = S.starThr.toFixed(2) + ' mag'; $('#starThr').value = S.starThr;
-  for (const [id, k] of [['ovTarget', 'target'], ['ovPins', 'pins'], ['ovCands', 'cands'], ['ovStars', 'stars'], ['ovCross', 'cross'], ['ovScale', 'scale']]) $('#' + id).checked = S.show[k];
-  $('#clickPin').checked = S.clickPin; $('#snap').checked = S.snap;
+  for (const [id, k] of [['ovTarget', 'target'], ['ovPins', 'pins'], ['ovCands', 'cands'], ['ovStars', 'stars'], ['ovCross', 'cross'], ['ovScale', 'scale'], ['ovPhot', 'phot']]) $('#' + id).checked = S.show[k];
+  $('#snap').checked = S.snap; seg('segClick', S.clickMode); $('#ccOnly').checked = S.ccOnly;
+  $('#diagBtn').classList.toggle('on', S.diag); document.querySelector('.app').classList.toggle('diag', S.diag);
 }
 
 function buildUI() {
@@ -776,8 +859,24 @@ function buildUI() {
   live('black', t => S.black = +t.value); live('white', t => S.white = +(10 ** +t.value).toPrecision(3));
   live('soft', t => S.soft = +(10 ** +t.value).toPrecision(3)); live('dlim', t => S.dlim = +(10 ** +t.value).toPrecision(3));
   live('starThr', t => S.starThr = +t.value);
-  for (const [id, k] of [['ovTarget', 'target'], ['ovPins', 'pins'], ['ovCands', 'cands'], ['ovStars', 'stars'], ['ovCross', 'cross'], ['ovScale', 'scale']]) live(id, t => S.show[k] = t.checked);
-  live('clickPin', t => S.clickPin = t.checked); live('snap', t => S.snap = t.checked);
+  for (const [id, k] of [['ovTarget', 'target'], ['ovPins', 'pins'], ['ovCands', 'cands'], ['ovStars', 'stars'], ['ovCross', 'cross'], ['ovScale', 'scale'], ['ovPhot', 'phot']]) live(id, t => S.show[k] = t.checked);
+  live('snap', t => S.snap = t.checked);
+  segClick('segClick', v => { S.clickMode = v; syncUI(); });
+  $('#ccOnly').addEventListener('input', e => { S.ccOnly = e.target.checked; plots.forEach(pl => pl.lim = null); drawPlots(); });
+  $('#diagBtn').onclick = () => { S.diag = !S.diag; syncUI(); };
+  for (const id of ['selClear', 'clearSel2']) $('#' + id).onclick = () => { sel = new Set(); selChanged(); };
+  $('#selCopy').onclick = () => sel.size ? copyText(selCSV()) : flash('No stars selected');
+  $('#selDl').onclick = () => {
+    if (!sel.size) { flash('No stars selected'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([selCSV() + '\n'], {type: 'text/csv'}));
+    a.download = 'gaia20ehk_field_selected_stars.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  $('#selPin').onclick = () => {
+    if (!sel.size) { flash('No stars selected'); return; }
+    const ks = [...sel].slice(0, 100); for (const k of ks) addPin(SD.col.ra[k], SD.col.dec[k], {field: S.field, band: S.band, layer: 'selection'});
+    flash(`Pinned ${ks.length} star${ks.length > 1 ? 's' : ''}${sel.size > 100 ? ' (first 100)' : ''}`);
+  };
+  $('#selList').addEventListener('click', e => { const tr = e.target.closest('tr[data-k]'); if (tr) centreOnStar(+tr.dataset.k); });
   document.querySelector('.presets').addEventListener('click', e => {
     const p = e.target.dataset.p; if (!p) return;
     Object.assign(S, {default: {fn: 'asinh', black: -1.5, white: 300, soft: 3}, faint: {fn: 'linear', black: -2, white: 12}, bright: {fn: 'log', black: -1, white: 5000}}[p]);
@@ -839,6 +938,7 @@ function buildUI() {
     else if (k === 'p' && hover && lastPanel) pinAt(lastPanel, hover.u, hover.v);
     else if (k === 'c' && hover) { const [ra, dec] = pix2sky(hover.u, hover.v); copyText(fdeg(ra, dec)); }
     else if (k === 'u') bare();
+    else if (k === 'g') { S.diag = !S.diag; syncUI(); }
     else if (k === '?' || k === 'h') help.hidden = !help.hidden;
   });
   new ResizeObserver(() => { const prev = panels.length ? Math.min(panels[0].W, panels[0].H) : 0; sizePanels();
@@ -848,7 +948,7 @@ function buildUI() {
 function updateReadout() {
   const el = $('#readout');
   if (!META) return;
-  if (!hover) { el.innerHTML = '<span class="muted" style="font-family:system-ui,sans-serif">Hover over an image. Drag to pan, scroll to zoom, click to drop a pin.</span>'; return; }
+  if (!hover) { el.innerHTML = '<span class="muted" style="font-family:system-ui,sans-serif">Hover over an image or a diagram. Drag to pan, scroll to zoom, click to ' + (S.clickMode === 'select' && SD ? 'select the nearest star (shift-drag draws a box).' : 'drop a pin.') + '</span>'; return; }
   const f = F(), [ra, dec] = pix2sky(hover.u, hover.v), [e, n] = sky2std(ra, dec);
   const ui = Math.min(f.n - 1, Math.max(0, Math.round(hover.u))), vi = Math.min(f.n - 1, Math.max(0, Math.round(hover.v))), k = vi * f.n + ui;
   const rows = BANDS.map(b => {
@@ -869,7 +969,246 @@ function updateReadout() {
   el.innerHTML = `<div class="cl">${fdeg(ra, dec)}</div><div class="cl">${fsex(ra, dec)}</div>
     <div class="muted small">ΔE ${sgn(e)}″ · ΔN ${sgn(n)}″ · r ${Math.hypot(e, n).toFixed(2)}″ · px ${ui}, ${vi}</div>
     <table><tr><th></th><th>DECaPS2</th><th>LSST</th><th>diff</th><th>/σ</th></tr>${rows}</table>
-    <div class="muted small">nJy per ${f.pix}″ pixel, sky median subtracted · <kbd>c</kbd> copy · <kbd>p</kbd> pin</div>${star}${cand ? `<div class="small" style="color:#f0a0ff">${cand.c.id} (flagged change)</div>` : ''}`;
+    <div class="muted small">nJy per ${f.pix}″ pixel, sky median subtracted · <kbd>c</kbd> copy · <kbd>p</kbd> pin</div>${star}${cand ? `<div class="small" style="color:#f0a0ff">${cand.c.id} (flagged change)</div>` : ''}${hoverStar >= 0 ? `<div class="starbox">${starInfo(hoverStar, true)}</div>` : ''}`;
+}
+
+// ---------------------------------------------------------------- photutils stars, diagrams, selection
+const R_EXT = {i: 1.569, z: 1.196, Y: 1.048};            // DES DR1 A_b/E(B-V), arXiv:1801.03181
+const QDEF = {
+  'z':     {lab: 'z (Rubin)', mag: true, r: ['z'], d: ['Dz'], v: {z: 1}},
+  'i':     {lab: 'i (Rubin)', mag: true, r: ['i'], d: ['Di'], v: {i: 1}},
+  'y':     {lab: 'y (Rubin, on DECam Y)', mag: true, r: ['y'], d: ['DY'], v: {Y: 1}},
+  'i-z':   {lab: 'i − z', r: ['i', 'z'], d: ['Di', 'Dz'], v: {i: 1, z: -1}},
+  'z-y':   {lab: 'z − Y', r: ['z', 'y'], d: ['Dz', 'DY'], v: {z: 1, Y: -1}},
+  'i-y':   {lab: 'i − Y', r: ['i', 'y'], d: ['Di', 'DY'], v: {i: 1, Y: -1}},
+  'Dz':    {lab: 'z (DECaPS2)', mag: true, r: ['Dz'], v: {z: 1}, dec: true},
+  'Di':    {lab: 'i (DECaPS2)', mag: true, r: ['Di'], v: {i: 1}, dec: true},
+  'DY':    {lab: 'Y (DECaPS2)', mag: true, r: ['DY'], v: {Y: 1}, dec: true},
+  'Di-Dz': {lab: 'i − z (DECaPS2)', r: ['Di', 'Dz'], v: {i: 1, z: -1}, dec: true},
+  'Dz-DY': {lab: 'z − Y (DECaPS2)', r: ['Dz', 'DY'], v: {z: 1, Y: -1}, dec: true},
+  'dI':    {lab: 'Δi = Rubin − DECaPS2', r: ['i', 'Di'], fade: true},
+  'dZ':    {lab: 'Δz = Rubin − DECaPS2', r: ['z', 'Dz'], fade: true},
+  'dY':    {lab: 'Δy = Rubin − DECaPS2', r: ['y', 'DY'], fade: true},
+};
+async function loadStars() {
+  const r = await fetch('data/stars.json'); if (!r.ok) throw new Error(`HTTP ${r.status} for data/stars.json`);
+  const j = await r.json(), n = j.n, col = {};
+  for (const c of j.columns) { const a = new Float64Array(n), src = j.data[c]; for (let k = 0; k < n; k++) a[k] = src[k] == null ? NaN : src[k]; col[c] = a; }
+  SD = {n, col, target: j.target, zp: j.zeropoints, dates: j.dates};
+  for (const fk of ['core', 'wide']) {
+    const f = F(fk), a = new Float32Array(2 * n);
+    for (let k = 0; k < n; k++) { const [u, v] = sky2pix(col.ra[k], col.dec[k], f); a[2 * k] = u; a[2 * k + 1] = v; }
+    STARPOS[fk] = a;
+  }
+  for (const [key, q] of Object.entries(QDEF)) {
+    const a = new Float64Array(n), [p0, m0] = q.r;
+    for (let k = 0; k < n; k++) a[k] = m0 ? col[p0][k] - col[m0][k] : col[p0][k];
+    QV[key] = a;
+  }
+}
+function qAt(q, k, epoch) {
+  const cols = epoch === 'd' ? q.d : q.r; if (!cols) return NaN;
+  const c = SD.col, [p0, m0] = cols; return m0 ? c[p0][k] - c[m0][k] : c[p0][k];
+}
+function niceTicks(lo, hi, n = 5) {
+  const span = hi - lo; if (!(span > 0)) return [];
+  const raw = span / n, p10 = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p10, step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p10;
+  const out = []; for (let t = Math.ceil(lo / step) * step; t <= hi + step * 1e-6; t += step) out.push(+t.toFixed(10)); return out;
+}
+const fmtTick = t => String(+t.toFixed(2)).replace('-', '−');
+function drawStar(ctx, x, y, r, fill, stroke, lw) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); }
+  ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.2; ctx.stroke(); }
+}
+function starInfo(k, long) {
+  const c = SD.col, f2 = v => Number.isFinite(v) ? v.toFixed(2) : '—', s2 = v => Number.isFinite(v) ? sgn(v, 2) : '—';
+  const head = k === SD.target ? '<b style="color:#ff8a7a">Gaia20ehk</b> · ' : '';
+  const line1 = `${head}<span class="mono">${fdeg(c.ra[k], c.dec[k])}</span>`;
+  const line2 = `Rubin i ${f2(c.i[k])} z ${f2(c.z[k])} y ${f2(c.y[k])} · i−z ${f2(c.i[k] - c.z[k])} · z−Y ${f2(c.z[k] - c.y[k])}`;
+  const line3 = `DECaPS2 i ${f2(c.Di[k])} z ${f2(c.Dz[k])} Y ${f2(c.DY[k])} · Δi ${s2(c.i[k] - c.Di[k])} Δz ${s2(c.z[k] - c.Dz[k])} Δy ${s2(c.y[k] - c.DY[k])}`;
+  return long ? `${line1}<br>${line2}<br>${line3}${c.cc[k] ? '' : '<br><span class="muted">not in the colour-colour quality sample</span>'}` : `${line1}<br>${line2}<br>${line3}`;
+}
+class Plot {
+  constructor(box, xq, yq) {
+    this.box = box; this.cv = box.querySelector('canvas'); this.tip = box.querySelector('.ptip'); this.cnt = box.querySelector('.pcount');
+    this.sx = box.querySelector('.qx'); this.sy = box.querySelector('.qy'); this.xq = xq; this.yq = yq; this.pts = []; this.drag = null; this.lim = null;
+    for (const s of [this.sx, this.sy]) for (const [k, q] of Object.entries(QDEF)) s.add(new Option(q.lab, k));
+    this.sx.value = xq; this.sy.value = yq;
+    this.sx.onchange = () => { this.xq = this.sx.value; this.lim = null; this.draw(); };
+    this.sy.onchange = () => { this.yq = this.sy.value; this.lim = null; this.draw(); };
+    this.events(); this.size();
+  }
+  size() {
+    const dpr = window.devicePixelRatio || 1; this.W = this.cv.clientWidth; this.H = this.cv.clientHeight;
+    this.cv.width = Math.max(1, Math.round(this.W * dpr)); this.cv.height = Math.max(1, Math.round(this.H * dpr));
+  }
+  limits() {
+    if (this.lim) return this.lim;
+    const X = QV[this.xq], Y = QV[this.yq], xs = [], ys = [];
+    for (let k = 0; k < SD.n; k++) { if (S.ccOnly && !SD.col.cc[k]) continue; const x = X[k], y = Y[k]; if (Number.isFinite(x) && Number.isFinite(y)) { xs.push(x); ys.push(y); } }
+    const ext = (a, extra) => {
+      if (!a.length) return [0, 1];
+      const s = Float64Array.from(a).sort(); let lo = s[Math.floor(0.005 * (s.length - 1))], hi = s[Math.ceil(0.995 * (s.length - 1))];
+      for (const e of extra) if (Number.isFinite(e)) { lo = Math.min(lo, e); hi = Math.max(hi, e); }
+      const pad = (hi - lo) * 0.08 || 0.1; return [lo - pad, hi + pad];
+    };
+    const qx = QDEF[this.xq], qy = QDEF[this.yq], t = SD.target;
+    const [x0, x1] = ext(xs, [qAt(qx, t, 'r'), qAt(qx, t, 'd')]), [y0, y1] = ext(ys, [qAt(qy, t, 'r'), qAt(qy, t, 'd')]);
+    this.lim = {xa: x0, xb: x1, ya: qy.mag ? y1 : y0, yb: qy.mag ? y0 : y1, n: xs.length};   // a = left/bottom, b = right/top
+    return this.lim;
+  }
+  map() {
+    const L = 46, R = 10, T = 8, B = 34, l = this.limits(), W = this.W, H = this.H;
+    return {L, R, T, B, fx: x => L + (x - l.xa) / (l.xb - l.xa) * (W - L - R), fy: y => H - B - (y - l.ya) / (l.yb - l.ya) * (H - T - B)};
+  }
+  draw() {
+    if (!SD || !this.W || !this.H) return;
+    const ctx = this.cv.getContext('2d'), dpr = window.devicePixelRatio || 1; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = this.W, H = this.H, m = this.map(), l = this.lim, X = QV[this.xq], Y = QV[this.yq], c = SD.col;
+    const qx = QDEF[this.xq], qy = QDEF[this.yq];
+    ctx.fillStyle = '#0d1218'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#4a5666'; ctx.lineWidth = 1.2; ctx.strokeRect(m.L + 0.5, m.T + 0.5, W - m.L - m.R - 1, H - m.T - m.B - 1);
+    ctx.font = '11px system-ui,sans-serif'; ctx.fillStyle = '#9aa4b2'; ctx.strokeStyle = '#4a5666'; ctx.lineWidth = 1;
+    for (const t of niceTicks(Math.min(l.xa, l.xb), Math.max(l.xa, l.xb))) {
+      const x = m.fx(t); ctx.beginPath(); ctx.moveTo(x, H - m.B); ctx.lineTo(x, H - m.B - 5); ctx.moveTo(x, m.T); ctx.lineTo(x, m.T + 5); ctx.stroke();
+      ctx.textAlign = 'center'; ctx.fillText(fmtTick(t), x, H - m.B + 13);
+    }
+    for (const t of niceTicks(Math.min(l.ya, l.yb), Math.max(l.ya, l.yb))) {
+      const y = m.fy(t); ctx.beginPath(); ctx.moveTo(m.L, y); ctx.lineTo(m.L + 5, y); ctx.moveTo(W - m.R, y); ctx.lineTo(W - m.R - 5, y); ctx.stroke();
+      ctx.textAlign = 'right'; ctx.fillText(fmtTick(t), m.L - 4, y + 4);
+    }
+    ctx.fillStyle = '#d0d6de'; ctx.font = '12px system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(qx.lab, m.L + (W - m.L - m.R) / 2, H - 5);
+    ctx.save(); ctx.translate(12, m.T + (H - m.T - m.B) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(qy.lab, 0, 0); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(m.L, m.T, W - m.L - m.R, H - m.T - m.B); ctx.clip();
+    const pts = []; let nsel = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.fillStyle = pass ? '#aab4c2' : '#55606e';
+      for (let k = 0; k < SD.n; k++) {
+        const isc = c.cc[k] > 0; if (S.ccOnly && !isc) continue; if ((pass === 1) !== isc) continue;
+        const x = X[k], y = Y[k]; if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        const px = m.fx(x), py = m.fy(y); ctx.fillRect(px - 1.1, py - 1.1, 2.2, 2.2); pts.push(px, py, k);
+      }
+    }
+    this.pts = pts;
+    if (sel.size) {
+      ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.4;
+      for (const k of sel) { const x = X[k], y = Y[k]; if (!Number.isFinite(x) || !Number.isFinite(y)) continue; nsel++; ctx.beginPath(); ctx.arc(m.fx(x), m.fy(y), 3.6, 0, 2 * Math.PI); ctx.stroke(); }
+    }
+    if (qx.v && qy.v) {                                       // reddening vector, E(B-V) = 0.5
+      const comp = q => Object.entries(q.v).reduce((s, [b, w]) => s + w * R_EXT[b], 0) * 0.5;
+      const ddx = m.fx(l.xa + comp(qx)) - m.fx(l.xa), ddy = m.fy(l.ya + comp(qy)) - m.fy(l.ya), pad = 22;
+      const tx = [qAt(qx, SD.target, 'r'), qAt(qx, SD.target, 'd')].map(m.fx), ty = [qAt(qy, SD.target, 'r'), qAt(qy, SD.target, 'd')].map(m.fy);
+      let best = null;
+      for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {               // corners: left/right, top/bottom
+        const ax0 = cx ? W - m.R - pad - Math.max(ddx, 0) - 70 : m.L + pad + Math.max(-ddx, 0);
+        const ay0 = cy ? H - m.B - pad - Math.max(ddy, 0) : m.T + pad + 14 + Math.max(-ddy, 0);
+        const bx0 = ax0 + ddx, by0 = ay0 + ddy, len2 = ddx * ddx + ddy * ddy || 1;
+        const near = (px, py) => { const t = Math.max(0, Math.min(1, ((px - ax0) * ddx + (py - ay0) * ddy) / len2)); return Math.hypot(px - ax0 - t * ddx, py - ay0 - t * ddy) < 16; };
+        let cost = 0; for (let i = 0; i < pts.length; i += 3) if (near(pts[i], pts[i + 1])) cost++;
+        for (let j = 0; j < 2; j++) if (Number.isFinite(tx[j]) && Number.isFinite(ty[j]) && Math.hypot(tx[j] - (ax0 + bx0) / 2, ty[j] - (ay0 + by0) / 2) < 140) cost += 1000;
+        if (!best || cost < best.cost) best = {cost, ax: ax0, ay: ay0, bx: bx0, by: by0};
+      }
+      const {ax, ay, bx, by} = best, ang = Math.atan2(by - ay, bx - ax);
+      ctx.strokeStyle = '#e6e9ee'; ctx.fillStyle = '#e6e9ee'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - 8 * Math.cos(ang - 0.4), by - 8 * Math.sin(ang - 0.4)); ctx.lineTo(bx - 8 * Math.cos(ang + 0.4), by - 8 * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fill();
+      ctx.font = '11px system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(13,18,24,.92)'; ctx.strokeText('E(B−V) = 0.5', Math.min(ax, bx), Math.min(ay, by) - 6); ctx.fillText('E(B−V) = 0.5', Math.min(ax, bx), Math.min(ay, by) - 6);
+    }
+    const t = SD.target, RED = '#ff6b5b';                     // Gaia20ehk at both epochs, labelled by date
+    const xr = qAt(qx, t, 'r'), yr = qAt(qy, t, 'r');
+    const bothRubin = !qx.dec && !qy.dec && !qx.fade && !qy.fade, bothDecaps = qx.dec && qy.dec;
+    const xd = bothRubin ? qAt(qx, t, 'd') : NaN, yd = bothRubin ? qAt(qy, t, 'd') : NaN;
+    ctx.font = '600 11.5px system-ui,sans-serif';
+    const label = (txt, px, py, dy) => {
+      const w = ctx.measureText(txt).width, right = px + 12 + w < W - m.R - 4, x = right ? px + 12 : px - 12 - w;
+      const y = Math.max(m.T + 12, Math.min(H - m.B - 4, py + dy));
+      ctx.textAlign = 'left'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(13,18,24,.92)'; ctx.strokeText(txt, x, y);
+      ctx.fillStyle = RED; ctx.fillText(txt, x, y);
+    };
+    let rLab = null, dLab = null;
+    if (Number.isFinite(xd) && Number.isFinite(yd)) { const px = m.fx(xd), py = m.fy(yd); drawStar(ctx, px, py, 8, '#0d1218', RED, 1.6); dLab = [px, py]; }
+    if (Number.isFinite(xr) && Number.isFinite(yr)) { const px = m.fx(xr), py = m.fy(yr); drawStar(ctx, px, py, 9, RED, '#000', 1); rLab = [px, py]; }
+    const up = rLab && dLab ? (rLab[1] < dLab[1] ? [-8, 16] : [16, -8]) : [-8, -8];
+    if (dLab) label('DECaPS2 2016–2019', dLab[0], dLab[1], up[1]);
+    if (rLab) label(bothDecaps ? 'Gaia20ehk · DECaPS2 2016–2019' : bothRubin ? 'Gaia20ehk · Rubin 2025-11-28 – 2026-01-05' : 'Gaia20ehk', rLab[0], rLab[1], up[0]);
+    if (hoverStar >= 0) {
+      const x = X[hoverStar], y = Y[hoverStar];
+      if (Number.isFinite(x) && Number.isFinite(y)) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(m.fx(x), m.fy(y), 7, 0, 2 * Math.PI); ctx.stroke(); }
+    }
+    if (this.drag && Math.hypot(this.drag.x1 - this.drag.x0, this.drag.y1 - this.drag.y0) >= 5) {
+      const d = this.drag; ctx.setLineDash([5, 4]); ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.2;
+      ctx.strokeRect(Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0)); ctx.setLineDash([]);
+    }
+    ctx.restore();
+    this.cnt.textContent = `${l.n} stars${sel.size ? ` · ${nsel} of ${sel.size} selected shown` : ''}`;
+  }
+  nearest(px, py, r) {
+    const p = this.pts; let best = r * r, bk = -1;
+    for (let i = 0; i < p.length; i += 3) { const dx = p[i] - px, dy = p[i + 1] - py, d = dx * dx + dy * dy; if (d < best) { best = d; bk = p[i + 2]; } }
+    return bk;
+  }
+  showTip(k, x, y) {
+    if (k < 0) { this.tip.style.display = 'none'; return; }
+    this.tip.innerHTML = starInfo(k, false); this.tip.style.display = 'block';
+    const bw = this.box.clientWidth, tw = this.tip.offsetWidth, top = this.cv.offsetTop + y + 14;
+    this.tip.style.left = Math.max(4, Math.min(bw - tw - 4, x + 12)) + 'px'; this.tip.style.top = Math.min(this.box.clientHeight - this.tip.offsetHeight - 4, top) + 'px';
+  }
+  events() {
+    const cv = this.cv;
+    cv.addEventListener('pointerdown', e => { if (e.button !== 0) return; cv.setPointerCapture(e.pointerId); this.drag = {x0: e.offsetX, y0: e.offsetY, x1: e.offsetX, y1: e.offsetY, add: e.shiftKey}; });
+    cv.addEventListener('pointermove', e => {
+      if (this.drag) { this.drag.x1 = e.offsetX; this.drag.y1 = e.offsetY; this.draw(); return; }
+      const k = this.nearest(e.offsetX, e.offsetY, 7); this.showTip(k, e.offsetX, e.offsetY);
+      if (k !== hoverStar) { hoverStar = k; drawPlots(); requestDraw(); }
+    });
+    cv.addEventListener('pointerup', e => {
+      const d = this.drag; this.drag = null; if (!d) return;
+      if (Math.hypot(d.x1 - d.x0, d.y1 - d.y0) < 5) {
+        const k = this.nearest(e.offsetX, e.offsetY, 7);
+        if (k >= 0) { if (d.add) { sel.has(k) ? sel.delete(k) : sel.add(k); } else sel = new Set([k]); centreOnStar(k); }
+        else if (!d.add) sel = new Set();
+      } else {
+        const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
+        if (!d.add) sel = new Set();
+        for (let i = 0; i < this.pts.length; i += 3) { const px = this.pts[i], py = this.pts[i + 1]; if (px >= x0 && px <= x1 && py >= y0 && py <= y1) sel.add(this.pts[i + 2]); }
+      }
+      selChanged();
+    });
+    cv.addEventListener('pointerleave', () => { this.tip.style.display = 'none'; if (!this.drag && hoverStar >= 0) { hoverStar = -1; drawPlots(); requestDraw(); } });
+  }
+}
+function buildPlots() {
+  if (!SD) { $('#diagrams').innerHTML = '<p class="empty" style="padding:12px">Star catalogue (data/stars.json) not available.</p>'; return; }
+  plots = [new Plot($('#pb1'), 'i-z', 'z'), new Plot($('#pb2'), 'i-z', 'z-y')];
+  new ResizeObserver(() => plots.forEach(pl => { pl.size(); pl.draw(); })).observe($('#diagrams'));
+  drawPlots();
+}
+let plotRaf = false;
+function drawPlots() { if (!plotRaf && plots.length) { plotRaf = true; requestAnimationFrame(() => { plotRaf = false; plots.forEach(pl => pl.draw()); }); } }
+function selChanged() { renderSelected(); drawPlots(); requestDraw(); }
+function centreOnStar(k) { centreOn(SD.col.ra[k], SD.col.dec[k]); }
+function selectBoxOnImage(b, add) {
+  const P = STARPOS[S.field], u0 = Math.min(b.u0, b.u1), u1 = Math.max(b.u0, b.u1), v0 = Math.min(b.v0, b.v1), v1 = Math.max(b.v0, b.v1);
+  if (!add) sel = new Set();
+  for (let k = 0; k < SD.n; k++) { const u = P[2 * k], v = P[2 * k + 1]; if (u >= u0 && u <= u1 && v >= v0 && v <= v1) sel.add(k); }
+  selChanged(); flash(`${sel.size} star${sel.size === 1 ? '' : 's'} selected`);
+}
+function selCSV() {
+  const c = SD.col, f4 = v => Number.isFinite(v) ? v.toFixed(4) : '';
+  const head = 'ra_deg,dec_deg,ra_hms,dec_dms,i_rubin,e_i,z_rubin,e_z,y_rubin,e_y,i_minus_z,z_minus_y,i_decaps2,z_decaps2,Y_decaps2,dI,dZ,dY,in_colour_colour_sample';
+  const rows = [...sel].map(k => [c.ra[k].toFixed(6), c.dec[k].toFixed(6), hms(c.ra[k]), dms(c.dec[k]), f4(c.i[k]), f4(c.ei[k]), f4(c.z[k]), f4(c.ez[k]), f4(c.y[k]), f4(c.ey[k]),
+    f4(c.i[k] - c.z[k]), f4(c.z[k] - c.y[k]), f4(c.Di[k]), f4(c.Dz[k]), f4(c.DY[k]), f4(c.i[k] - c.Di[k]), f4(c.z[k] - c.Dz[k]), f4(c.y[k] - c.DY[k]), c.cc[k] ? 1 : 0].join(','));
+  return [head, ...rows].join('\n');
+}
+function renderSelected() {
+  const box = $('#selList'); $('#selCount').textContent = sel.size ? `· ${sel.size}` : '';
+  if (!SD) { box.innerHTML = ''; return; }
+  if (!sel.size) { box.innerHTML = '<p class="empty">Click stars in the images or the diagrams, drag a box in a diagram, or shift-drag in an image. Selected stars are outlined in cyan everywhere.</p>'; return; }
+  const c = SD.col, f2 = v => Number.isFinite(v) ? v.toFixed(2) : '—', ks = [...sel].sort((a, b) => (c.z[a] || 99) - (c.z[b] || 99));
+  box.innerHTML = `<div class="selwrap"><table class="seltab mono"><tr><th>RA, Dec</th><th>z</th><th>i−z</th><th>z−Y</th><th>Δz</th></tr>` +
+    ks.slice(0, 400).map(k => `<tr data-k="${k}"><td>${k === SD.target ? '★ ' : ''}${c.ra[k].toFixed(5)} ${c.dec[k].toFixed(5)}</td><td>${f2(c.z[k])}</td><td>${f2(c.i[k] - c.z[k])}</td><td>${f2(c.z[k] - c.y[k])}</td><td>${Number.isFinite(c.z[k] - c.Dz[k]) ? sgn(c.z[k] - c.Dz[k], 2) : '—'}</td></tr>`).join('') +
+    `</table></div>${ks.length > 400 ? `<p class="hint">Showing 400 of ${ks.length}; the CSV has all.</p>` : ''}<p class="hint">Click a row to centre the images on it. Δz = Rubin − DECaPS2.</p>`;
 }
 
 // ---------------------------------------------------------------- start
@@ -878,10 +1217,12 @@ async function init() {
     const r = await fetch('data/meta.json'); if (!r.ok) throw new Error(`HTTP ${r.status} for data/meta.json`);
     META = await r.json();
   } catch (err) { showError(err); return; }
+  try { await loadStars(); } catch (err) { console.warn('stars.json not loaded:', err); }
   precompute(); loadPins(); buildUI(); buildAbout(); syncUI(); buildPanels(); renderCands(); renderPins(); updateReadout();
+  buildPlots(); renderSelected();
   await loadField('core');
   // console access for scripting, e.g. __gaia20ehk.pins or __gaia20ehk.centreOn(ra, dec)
-  window.__gaia20ehk = {S, view, META, DATA, get pins() { return pins; }, setField, setBand, setLayer, setLayout, setBlink, centreOn, addPin, parseCoord, pix2sky, sky2pix, hms, dms, apAt};
+  window.__gaia20ehk = {S, view, META, DATA, get SD() { return SD; }, get sel() { return sel; }, get plots() { return plots; }, get pins() { return pins; }, setField, setBand, setLayer, setLayout, setBlink, centreOn, addPin, parseCoord, pix2sky, sky2pix, hms, dms, apAt};
 }
 init();
 })();
