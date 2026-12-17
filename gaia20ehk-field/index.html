@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaia20ehk field · DECaPS2 vs Rubin LSST difference explorer</title>
+<style>
+:root{
+  --bg:#0c0f14;--panel:#131820;--panel2:#1a212b;--line:#262e3a;--ink:#dfe4ea;--muted:#8b95a3;--faint:#5b6470;
+  --accent:#f0a83a;--on:#2c3644;--stage:#06080b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .small{font-size:11.5px}
+button{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:4px 9px;cursor:pointer}
+button:hover{border-color:#3a4554}
+button:disabled{color:var(--faint);cursor:default;border-color:var(--line)}
+select,input[type=text]{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:4px 6px;font:inherit;min-width:0}
+input[type=range]{accent-color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent);margin:0 6px 0 0}
+kbd{font-family:ui-monospace,Menlo,monospace;font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--panel2)}
+
+header{height:46px;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
+header h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.01em}
+header .sub{color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+header .hright{margin-left:auto;display:flex;gap:8px}
+
+.app{display:grid;grid-template-columns:268px minmax(0,1fr) 340px;height:calc(100% - 46px)}
+aside{overflow-y:auto;padding:12px 14px 30px;background:var(--panel);border-right:1px solid var(--line)}
+aside.right{border-right:0;border-left:1px solid var(--line)}
+section{margin-bottom:17px}
+h2{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 7px;font-weight:650}
+h2 .muted{text-transform:none;letter-spacing:0;font-weight:400}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;border-right:1px solid var(--line);background:transparent;padding:5px 3px;white-space:nowrap}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--on);color:#fff}
+.seg button:disabled{background:transparent}
+.mt{margin-top:7px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.row>label{flex:0 0 66px;color:var(--muted)}
+.row input[type=range]{flex:1;min-width:0}
+.row .val{flex:0 0 62px;text-align:right;color:var(--ink);white-space:nowrap}
+.row select{flex:1}
+.grow{flex:1}
+label.ck{display:flex;align-items:center;margin:4px 0;cursor:pointer}
+label.ck.inl{margin:0}
+.hint{color:var(--faint);font-size:11.5px;margin:6px 0 0}
+.presets{display:flex;gap:6px;margin-top:6px}
+.presets button{flex:1;padding:3px 4px}
+button.toggle.on{background:var(--accent);color:#111;border-color:var(--accent)}
+details summary{cursor:pointer;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;font-weight:650}
+#aboutBody{font-size:12px;color:#c3cad3}
+#aboutBody table{border-collapse:collapse;width:100%;margin:8px 0;font-size:11.5px}
+#aboutBody th,#aboutBody td{border-bottom:1px solid var(--line);padding:3px 4px;text-align:right}
+#aboutBody th:first-child,#aboutBody td:first-child{text-align:left}
+#aboutBody ul{padding-left:16px;margin:6px 0}
+#aboutBody li{margin:4px 0}
+a{color:#8cc4ff}
+
+#stage{position:relative;min-width:0;min-height:0;background:var(--stage)}
+#main{position:absolute;inset:0;display:grid;gap:3px;padding:3px}
+.panel{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--stage)}
+.panel canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none;display:block}
+.panel .tag{position:absolute;left:6px;top:6px;font-size:12px;color:#fff;pointer-events:none;white-space:nowrap;
+  background:rgba(8,10,14,.72);border-radius:4px;padding:1px 6px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis}
+.panel .tag .lim{color:#c9d1db;font-size:11px}
+.panel .tag .bdot{color:var(--accent)}
+#zoombar{display:flex;gap:4px;margin-right:6px}
+#zoombar button{min-width:30px;padding:4px 7px}
+.app.bare{grid-template-columns:minmax(0,1fr)}
+.app.bare aside{display:none}
+#toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(20,25,33,.95);border:1px solid var(--line);
+  border-radius:6px;padding:5px 12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1}
+#err{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;background:var(--stage)}
+#err[hidden]{display:none}
+#err div{max-width:560px;background:var(--panel);border:1px solid #6b2b2b;border-radius:8px;padding:18px 20px;line-height:1.55}
+
+.readout .cl{font-size:13.5px;user-select:all}
+.readout table{border-collapse:collapse;width:100%;margin:7px 0 5px;font-size:12px}
+.readout th{color:var(--muted);font-weight:500;text-align:right;padding:1px 3px}
+.readout td{text-align:right;padding:1px 3px;border-top:1px solid var(--line)}
+.readout th:first-child,.readout td:first-child{text-align:left}
+.readout tr.cur td{color:#fff;background:#1d2531}
+.pinbar{display:flex;gap:6px;margin-bottom:8px}
+.pinbar button{flex:1;padding:3px 4px}
+.pin{border:1px solid var(--line);border-radius:6px;padding:7px 8px;margin-bottom:7px;background:var(--panel2)}
+.pin.sel{border-color:var(--accent)}
+.pin .ph{display:flex;align-items:center;gap:6px}
+.pin .pn{flex:0 0 auto;min-width:20px;height:20px;border-radius:10px;background:#ffd34d;color:#111;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.pin .co{flex:1;user-select:all;font-size:12.5px}
+.pin .co2{user-select:all;font-size:12px;color:#c3cad3;margin:2px 0 0 26px;display:flex;gap:6px;align-items:center}
+.pin .co2 span{flex:1}
+.pin .meta{margin:3px 0 0 26px;font-size:11.5px;color:var(--muted)}
+.pin .dm{margin:4px 0 0 26px;font-size:11px;border-collapse:collapse}
+.pin .dm td{padding:0 7px 0 0;white-space:nowrap;text-align:right}
+.pin .dm td:first-child{text-align:left;color:var(--muted)}
+.pin input.note{width:calc(100% - 26px);margin:5px 0 0 26px;font-size:12px}
+.pin .pa{display:flex;gap:6px;margin:6px 0 0 26px}
+.pin button{padding:1px 7px;font-size:11.5px}
+.cand{display:flex;gap:6px;align-items:baseline;padding:4px 6px;border-radius:5px;cursor:pointer;font-size:12px}
+.cand:hover{background:var(--panel2)}
+.cand .cid{color:#f0a0ff;font-weight:650;flex:0 0 30px}
+.cand .cdm{flex:1}
+.cand b{color:#fff}
+.cand button{padding:0 6px;font-size:11px}
+.empty{color:var(--faint);font-size:12px}
+
+#help{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:10}
+#help[hidden]{display:none}
+#help .box{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:18px 22px;min-width:360px}
+#help table td{padding:3px 10px 3px 0}
+#help h3{margin:0 0 10px;font-size:14px}
+
+@media (max-width:1150px){
+  .app{grid-template-columns:240px minmax(0,1fr)}
+  aside.right{grid-column:1 / -1;border-left:0;border-top:1px solid var(--line);max-height:none}
+  .app{height:auto;min-height:calc(100% - 46px)}
+  #stage{height:78vh}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Gaia20ehk field</h1>
+  <span class="sub">DECaPS2 vs Rubin LSST (DP2) · PSF-matched difference imaging in i, z, y</span>
+  <span class="sub mono" id="hdrCoord"></span>
+  <div class="hright"><div id="zoombar"><button id="zIn" title="zoom in (+)">+</button><button id="zOut" title="zoom out (−)">−</button><button id="zFit" title="fit field (r)">fit</button></div><button id="bareBtn" title="hide the side panels to enlarge the images (u)">Hide controls</button><button id="helpBtn" title="keyboard shortcuts">Keys&nbsp;?</button></div>
+</header>
+
+<div class="app">
+<aside id="left">
+  <section><h2>Field</h2>
+    <div class="seg" id="segField"><button data-v="core">60″ · 0.2″/px</button><button data-v="wide">6′ · 0.4″/px</button></div>
+  </section>
+  <section><h2>Band</h2>
+    <div class="seg" id="segBand"><button data-v="i">i</button><button data-v="z">z</button><button data-v="y">y</button></div>
+  </section>
+  <section><h2>View</h2>
+    <div class="seg" id="segLayout">
+      <button data-v="single" title="one panel">Single</button>
+      <button data-v="row" title="DECaPS2 | LSST | difference, one band">Triptych</button>
+      <button data-v="bands" title="one layer in all three bands">Bands</button>
+      <button data-v="grid" title="all bands × all layers">Grid</button>
+    </div>
+    <div class="seg mt" id="segLayer"><button data-v="decaps">DECaPS2</button><button data-v="lsst">LSST</button><button data-v="diff">Difference</button></div>
+    <div class="row mt"><button id="blinkBtn" class="toggle">Blink</button><input type="range" id="blinkMs" min="150" max="2000" step="50"><span class="val mono" id="blinkMsV"></span></div>
+    <p class="hint" id="blinkHint">Blink flips DECaPS2 ↔ LSST in the Single and Bands views (<kbd>space</kbd> flips once).</p>
+  </section>
+  <section><h2>Image stretch <span class="muted">· shared by DECaPS2 &amp; LSST</span></h2>
+    <div class="row"><label>function</label><select id="fn"><option value="asinh">asinh</option><option value="linear">linear</option><option value="sqrt">sqrt</option><option value="log">log</option></select></div>
+    <div class="row"><label>black</label><input type="range" id="black" min="-5" max="5" step="0.1"><span class="val mono" id="blackV"></span></div>
+    <div class="row"><label>white</label><input type="range" id="white" min="0.5" max="4.5" step="0.01"><span class="val mono" id="whiteV"></span></div>
+    <div class="row" id="softRow"><label>softening</label><input type="range" id="soft" min="-0.5" max="2.5" step="0.01"><span class="val mono" id="softV"></span></div>
+    <div class="row"><label>colormap</label><select id="cmap"></select></div>
+    <div class="presets"><button data-p="default">Default</button><button data-p="faint">Faint</button><button data-p="bright">Bright</button></div>
+    <p class="hint">Limits are in units of the band's LSST sky σ; each image has its sky median subtracted.</p>
+  </section>
+  <section><h2>Difference scale</h2>
+    <div class="row"><label>± limit</label><input type="range" id="dlim" min="0" max="2.5" step="0.01"><span class="val mono" id="dlimV"></span></div>
+    <div class="row"><label>colormap</label><select id="dcmap"></select></div>
+    <p class="hint">LSST − DECaPS2: red = brighter in LSST, blue = fainter in LSST (red–blue map). Limits in σ of the difference image.</p>
+  </section>
+  <section><h2>Overlays</h2>
+    <label class="ck"><input type="checkbox" id="ovTarget">Gaia20ehk marker</label>
+    <label class="ck"><input type="checkbox" id="ovPins">my pins</label>
+    <label class="ck"><input type="checkbox" id="ovCands">flagged changes (C#)</label>
+    <label class="ck"><input type="checkbox" id="ovStars">matched stars with |Δm| ≥</label>
+    <div class="row"><label></label><input type="range" id="starThr" min="0.05" max="1" step="0.01"><span class="val mono" id="starThrV"></span></div>
+    <label class="ck"><input type="checkbox" id="ovCross">linked crosshair</label>
+    <label class="ck"><input type="checkbox" id="ovScale">scale bar &amp; compass</label>
+  </section>
+  <section><h2>Clicking</h2>
+    <label class="ck"><input type="checkbox" id="clickPin">click drops a pin</label>
+    <label class="ck"><input type="checkbox" id="snap">snap pin to nearest peak (≤ 0.8″)</label>
+  </section>
+  <section><h2>Go to RA, Dec</h2>
+    <div class="row"><input type="text" id="gotoTxt" class="grow mono" placeholder="116.85475 -34.15899 or 07:47:25.1 -34:09:32"></div>
+    <div class="row"><button id="gotoBtn">Go</button><label class="ck inl"><input type="checkbox" id="gotoPin" checked>pin it</label></div>
+  </section>
+  <details id="about"><summary>About these images</summary><div id="aboutBody"></div></details>
+</aside>
+
+<div id="stage">
+  <div id="main"></div>
+  <div id="toast"></div>
+  <div id="err" hidden><div id="errBody"></div></div>
+</div>
+
+<aside id="right" class="right">
+  <section><h2>Cursor</h2><div id="readout" class="mono readout"></div></section>
+  <section><h2>Pins <span class="muted" id="pinCount"></span></h2>
+    <div class="pinbar"><button id="copyAll">Copy all (CSV)</button><button id="dlCsv">Download CSV</button><button id="clearPins">Clear</button></div>
+    <div id="pinList"></div>
+  </section>
+  <section><h2>Flagged changes · 6′ field</h2><p class="hint" id="candHint"></p><div id="candList"></div></section>
+</aside>
+</div>
+
+<div id="help" hidden><div class="box">
+  <h3>Keyboard &amp; mouse</h3>
+  <table>
+    <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>band i, z, y</td></tr>
+    <tr><td><kbd>d</kbd> <kbd>l</kbd> <kbd>x</kbd></td><td>DECaPS2, LSST, difference</td></tr>
+    <tr><td><kbd>space</kbd></td><td>flip DECaPS2 ↔ LSST</td></tr>
+    <tr><td><kbd>b</kbd></td><td>blink on/off</td></tr>
+    <tr><td><kbd>v</kbd></td><td>cycle view (Single, Triptych, Bands, Grid)</td></tr>
+    <tr><td><kbd>f</kbd></td><td>switch 60″ / 6′ field</td></tr>
+    <tr><td><kbd>+</kbd> <kbd>−</kbd> <kbd>r</kbd></td><td>zoom in, out, fit</td></tr>
+    <tr><td><kbd>p</kbd></td><td>pin the position under the cursor</td></tr>
+    <tr><td><kbd>c</kbd></td><td>copy RA, Dec under the cursor</td></tr>
+    <tr><td><kbd>u</kbd></td><td>hide / show the side panels</td></tr>
+    <tr><td>drag · scroll · click</td><td>pan · zoom · drop a pin (or select one)</td></tr>
+  </table>
+  <p class="muted small" style="margin:10px 0 0">Click anywhere or press <kbd>Esc</kbd> to close.</p>
+</div></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const BANDS = ['i', 'z', 'y'], LAYERS = ['decaps', 'lsst', 'diff'];
+const LNAME = {decaps: 'DECaPS2', lsst: 'Rubin LSST', diff: 'LSST − DECaPS2'};
+const LAYOUTS = ['single', 'row', 'bands', 'grid'];
+const D2R = Math.PI / 180;
+const PINKEY = 'gaia20ehk-field:pins:v1';
+
+// ---------------------------------------------------------------- float16 → float32
+const H2F = new Float32Array(65536);
+for (let h = 0; h < 65536; h++) {
+  const s = (h & 0x8000) ? -1 : 1, e = (h >> 10) & 31, m = h & 1023;
+  H2F[h] = e === 0 ? s * m * 5.960464477539063e-8 : e === 31 ? (m ? NaN : s * Infinity) : s * (1 + m / 1024) * Math.pow(2, e - 15);
+}
+
+// ---------------------------------------------------------------- colour maps
+function lut(stops) {
+  const rgb = stops.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+  const n = rgb.length - 1, out = new Uint8ClampedArray(768);
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255 * n, k = Math.min(n - 1, Math.floor(t)), f = t - k;
+    for (let c = 0; c < 3; c++) out[i * 3 + c] = rgb[k][c] + (rgb[k + 1][c] - rgb[k][c]) * f;
+  }
+  return out;
+}
+const CMAPS = {
+  'gray': lut(['#000000', '#ffffff']),
+  'gray (inverted)': lut(['#ffffff', '#000000']),
+  'magma': lut(['#000004', '#1c1044', '#4f127b', '#812581', '#b5367a', '#e55064', '#fb8761', '#fec287', '#fcfdbf']),
+  'viridis': lut(['#440154', '#482878', '#3e4989', '#31688e', '#26828e', '#1f9e89', '#35b779', '#6ece58', '#b5de2b', '#fde725']),
+};
+const DCMAPS = {
+  'red–blue': lut(['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f']),
+  'purple–orange': lut(['#2d004b', '#542788', '#8073ac', '#b2abd2', '#d8daeb', '#f7f7f7', '#fee0b6', '#fdb863', '#e08214', '#b35806', '#7f3b08']),
+  'gray': lut(['#000000', '#ffffff']),
+};
+const LIGHT_CENTRE = {'red–blue': true, 'purple–orange': true, 'gray': false};
+
+// ---------------------------------------------------------------- state
+const S = {
+  field: 'core', band: 'i', layout: 'row', layer: 'lsst',
+  blink: false, blinkMs: 700, phase: 0,
+  fn: 'asinh', black: -1.5, white: 300, soft: 3, cmap: 'gray',
+  dlim: 8, dcmap: 'red–blue',
+  show: {target: true, pins: true, cands: true, stars: false, cross: true, scale: true},
+  starThr: 0.25, clickPin: true, snap: true,
+};
+let META = null;
+const DATA = {core: {}, wide: {}}, PENDING = {}, APSIG = {core: {}, wide: {}};
+const STARPIX = {core: {}, wide: {}}, CANDPIX = {core: [], wide: []};
+const view = {cx: 0, cy: 0, zoom: 1, moved: false};
+let panels = [], hover = null, lastPanel = null, pins = [], selPin = null, flashAt = null, blinkTimer = null;
+
+// ---------------------------------------------------------------- geometry
+const F = (fk = S.field) => META.fields[fk];
+function pix2sky(u, v, f = F()) {
+  const c = (f.n - 1) / 2, xi = -(u - c) * f.pix / 3600 * D2R, eta = (c - v) * f.pix / 3600 * D2R;
+  const r0 = META.target.ra * D2R, d0 = META.target.dec * D2R, den = Math.cos(d0) - eta * Math.sin(d0);
+  const ra = ((r0 + Math.atan2(xi, den)) / D2R % 360 + 360) % 360;
+  return [ra, Math.atan2(Math.sin(d0) + eta * Math.cos(d0), Math.hypot(xi, den)) / D2R];
+}
+function sky2std(ra, dec) {        // arcsec east, north of the target (gnomonic)
+  const r0 = META.target.ra * D2R, d0 = META.target.dec * D2R, d = dec * D2R, dra = ra * D2R - r0;
+  const cosc = Math.sin(d0) * Math.sin(d) + Math.cos(d0) * Math.cos(d) * Math.cos(dra);
+  return [Math.cos(d) * Math.sin(dra) / cosc / D2R * 3600,
+          (Math.cos(d0) * Math.sin(d) - Math.sin(d0) * Math.cos(d) * Math.cos(dra)) / cosc / D2R * 3600];
+}
+function sky2pix(ra, dec, f = F()) { const [e, n] = sky2std(ra, dec), c = (f.n - 1) / 2; return [c - e / f.pix, c - n / f.pix]; }
+const inField = (u, v, f = F()) => u >= -0.5 && v >= -0.5 && u <= f.n - 0.5 && v <= f.n - 0.5;
+
+// ---------------------------------------------------------------- formatting
+const p2 = x => String(x).padStart(2, '0');
+function hms(ra) {
+  let x = Math.round(((ra % 360) + 360) % 360 / 15 * 3600 * 1000); if (x >= 86400000) x -= 86400000;
+  const h = Math.floor(x / 3600000); x -= h * 3600000; const m = Math.floor(x / 60000); x -= m * 60000;
+  return `${p2(h)}:${p2(m)}:${(x / 1000).toFixed(3).padStart(6, '0')}`;
+}
+function dms(dec) {
+  const sg = dec < 0 ? '-' : '+'; let x = Math.round(Math.abs(dec) * 360000);
+  const d = Math.floor(x / 360000); x -= d * 360000; const m = Math.floor(x / 6000); x -= m * 6000;
+  return `${sg}${p2(d)}:${p2(m)}:${(x / 100).toFixed(2).padStart(5, '0')}`;
+}
+const fdeg = (ra, dec) => `${ra.toFixed(6)} ${dec < 0 ? '-' : '+'}${Math.abs(dec).toFixed(6)}`;
+const fsex = (ra, dec) => `${hms(ra)} ${dms(dec)}`;
+const sgn = (x, d = 2) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d);
+const fv = x => Number.isFinite(x) ? Math.round(x).toLocaleString('en-US').replace('-', '−') : '—';
+const fsig = x => x < 10 ? x.toFixed(1) + 'σ' : x < 1000 ? Math.round(x) + 'σ' : (x / 1000).toFixed(x < 10000 ? 1 : 0) + 'kσ';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+function median(a) { if (!a.length) return NaN; const b = Float64Array.from(a).sort(), m = b.length >> 1; return b.length % 2 ? b[m] : 0.5 * (b[m - 1] + b[m]); }
+function rsig(a) { const m = median(a); return 1.4826 * median(a.map(x => Math.abs(x - m))); }
+
+function parseCoord(txt) {
+  const t = txt.trim().replace(/[hdms°'"]/gi, ' ').replace(/,/g, ' ');
+  const tk = t.split(/\s+/).filter(Boolean);
+  const sex = (parts, isRa) => {
+    const neg = String(parts[0]).trim().startsWith('-'), v = parts.map(p => Math.abs(parseFloat(p)));
+    if (v.some(x => !Number.isFinite(x))) return NaN;
+    const x = v[0] + (v[1] || 0) / 60 + (v[2] || 0) / 3600; return isRa ? x * 15 : (neg ? -x : x);
+  };
+  let ra, dec;
+  if (tk.length === 2 && tk[0].includes(':')) { ra = sex(tk[0].split(':'), true); dec = sex(tk[1].split(':'), false); }
+  else if (tk.length === 6) { ra = sex(tk.slice(0, 3), true); dec = sex(tk.slice(3), false); }
+  else if (tk.length === 2) { ra = parseFloat(tk[0]); dec = parseFloat(tk[1]); }
+  else return null;
+  return Number.isFinite(ra) && Number.isFinite(dec) && Math.abs(dec) <= 90 ? [((ra % 360) + 360) % 360, dec] : null;
+}
+
+// ---------------------------------------------------------------- UI helpers
+let toastT = null;
+function flash(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); }
+function showError(err) {
+  const local = location.protocol === 'file:';
+  $('#errBody').innerHTML = `<b>Could not load the image data.</b><br><span class="muted">${esc(err && err.message || err)}</span><br><br>` +
+    (local ? 'This page reads its data files (<span class="mono">data/*.bin</span>, <span class="mono">data/meta.json</span>) with <span class="mono">fetch()</span>, which browsers block for pages opened straight from disk. Serve the folder instead, e.g. <span class="mono">python3 -m http.server</span> in this folder or <span class="mono">bundle exec jekyll serve</span> for the site, and open it from <span class="mono">http://localhost</span>.'
+           : 'Check that the <span class="mono">data/</span> folder sits next to this page.');
+  $('#err').hidden = false;
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); flash('Copied  ' + t.split('\n')[0]); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;top:0';
+    document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove(); flash(ok ? 'Copied  ' + t.split('\n')[0] : 'Copy blocked by the browser: select the text and copy it by hand');
+  }
+}
+
+// ---------------------------------------------------------------- data
+function loadBand(fk, band) {
+  if (DATA[fk][band]) return Promise.resolve(DATA[fk][band]);
+  const key = fk + band;
+  if (!PENDING[key]) {
+    PENDING[key] = (async () => {
+      const url = `data/${fk}_${band}.bin`, r = await fetch(url);
+      if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
+      const u = new Uint16Array(await r.arrayBuffer()), n = META.fields[fk].n, N = n * n;
+      if (u.length !== 3 * N) throw new Error(`${url}: unexpected size`);
+      const out = {};
+      LAYERS.forEach((L, k) => { const a = new Float32Array(N), o = k * N; for (let i = 0; i < N; i++) a[i] = H2F[u[o + i]] * 1000; out[L] = a; });
+      DATA[fk][band] = out; delete PENDING[key];
+      requestDraw(); renderPins(); updateReadout();
+      return out;
+    })().catch(err => { delete PENDING[key]; showError(err); throw err; });
+  }
+  return PENDING[key];
+}
+function loadField(fk) { return Promise.all(BANDS.map(b => loadBand(fk, b))).catch(() => {}); }
+
+function precompute() {
+  for (const fk of ['core', 'wide']) {
+    const f = F(fk);
+    for (const b of BANDS) {
+      const s = META.stars[b], N = s.ra.length, a = new Float32Array(N * 3);
+      for (let k = 0; k < N; k++) { const [u, v] = sky2pix(s.ra[k], s.dec[k], f); a[3 * k] = u; a[3 * k + 1] = v; a[3 * k + 2] = s.dm[k]; }
+      STARPIX[fk][b] = a;
+    }
+    CANDPIX[fk] = META.candidates.map(c => { const [u, v] = sky2pix(c.ra, c.dec, f); return {c, u, v}; });
+  }
+}
+
+// ---------------------------------------------------------------- photometry (1.2" aperture, 3-5" annulus)
+function apAt(d, f, u, v) {
+  const n = f.n, r = 1.2 / f.pix, r1 = 3 / f.pix, r2 = 5 / f.pix, R = Math.ceil(r2) + 1, ui = Math.round(u), vi = Math.round(v);
+  if (ui - R < 0 || vi - R < 0 || ui + R >= n || vi + R >= n) return null;
+  let sL = 0, sD = 0, sX = 0, np = 0; const aL = [], aD = [], aX = [];
+  for (let y = vi - R; y <= vi + R; y++) for (let x = ui - R; x <= ui + R; x++) {
+    const rr = Math.hypot(x - u, y - v), k = y * n + x, a = d.lsst[k], b = d.decaps[k], c = d.diff[k];
+    const ok = Number.isFinite(a) && Number.isFinite(b) && Number.isFinite(c);
+    if (rr <= r) { if (!ok) return null; sL += a; sD += b; sX += c; np++; }
+    else if (rr >= r1 && rr <= r2 && ok) { aL.push(a); aD.push(b); aX.push(c); }
+  }
+  if (aL.length < 12) return null;
+  const fl = sL - median(aL) * np, fd = sD - median(aD) * np, fx = sX - median(aX) * np;
+  return {fl, fd, fx, dm: fl > 0 && fd > 0 ? -2.5 * Math.log10(fl / fd) : null};
+}
+function apSigma(fk, b) {        // scatter of random apertures on the difference image
+  if (APSIG[fk][b] != null) return APSIG[fk][b];
+  const d = DATA[fk][b]; if (!d) return null;
+  const f = F(fk); let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const vals = [];
+  for (let t = 0; t < 4000 && vals.length < 400; t++) { const r = apAt(d, f, 30 + rnd() * (f.n - 60), 30 + rnd() * (f.n - 60)); if (r) vals.push(r.fx); }
+  return (APSIG[fk][b] = vals.length > 30 ? rsig(vals) : null);
+}
+
+// ---------------------------------------------------------------- rendering
+const CACHE = new Map();
+const imgKey = L => L === 'diff' ? `d|${S.dlim}|${S.dcmap}` : `i|${S.fn}|${S.black}|${S.white}|${S.soft}|${S.cmap}`;
+function stretchFn(rng, soft) {
+  if (S.fn === 'linear') return x => x;
+  if (S.fn === 'sqrt') return x => x > 0 ? Math.sqrt(x) : 0;
+  if (S.fn === 'log') { const a = 1000, k = 1 / Math.log1p(a); return x => x > 0 ? Math.log1p(a * x) * k : 0; }
+  const q = rng / soft, k = 1 / Math.asinh(q); return x => Math.asinh(x * q) * k;
+}
+function getImage(fk, band, L) {
+  const d = DATA[fk][band]; if (!d) return null;
+  const key = `${fk}|${band}|${L}|${imgKey(L)}`; let c = CACHE.get(key); if (c) return c;
+  if (CACHE.size > 30) CACHE.clear();
+  const n = F(fk).n, arr = d[L], st = META.stats[fk][band];
+  c = document.createElement('canvas'); c.width = c.height = n;
+  const ctx = c.getContext('2d'), im = ctx.createImageData(n, n), px = im.data;
+  if (L === 'diff') {
+    const lim = S.dlim * st.diff.sig, med = st.diff.med, cm = DCMAPS[S.dcmap];
+    for (let i = 0, j = 0; i < arr.length; i++, j += 4) {
+      const v = arr[i]; if (v !== v) continue;
+      let t = Math.round(127.5 + 127.5 * (v - med) / lim); t = t < 0 ? 0 : t > 255 ? 255 : t;
+      px[j] = cm[3 * t]; px[j + 1] = cm[3 * t + 1]; px[j + 2] = cm[3 * t + 2]; px[j + 3] = 255;
+    }
+  } else {
+    const sig = st.lsst.sig, med = st[L].med, lo = S.black * sig, rng = Math.max(1e-9, S.white * sig - lo), cm = CMAPS[S.cmap], fn = stretchFn(rng, S.soft * sig);
+    for (let i = 0, j = 0; i < arr.length; i++, j += 4) {
+      const v = arr[i]; if (v !== v) continue;
+      let x = (v - med - lo) / rng; x = x < 0 ? 0 : x > 1 ? 1 : x;
+      const t = Math.round(255 * fn(x)) | 0, k = 3 * (t < 0 ? 0 : t > 255 ? 255 : t);
+      px[j] = cm[k]; px[j + 1] = cm[k + 1]; px[j + 2] = cm[k + 2]; px[j + 3] = 255;
+    }
+  }
+  ctx.putImageData(im, 0, 0); CACHE.set(key, c); return c;
+}
+
+function panelSpecs() {
+  if (S.layout === 'single') return [{band: S.band, layer: S.layer, blink: true}];
+  if (S.layout === 'row') return LAYERS.map(L => ({band: S.band, layer: L}));
+  if (S.layout === 'bands') return BANDS.map(b => ({band: b, layer: S.layer, blink: true}));
+  return BANDS.flatMap(b => LAYERS.map(L => ({band: b, layer: L})));
+}
+const effLayer = p => (p.blink && S.blink && S.phase && p.layer !== 'diff') ? (p.layer === 'decaps' ? 'lsst' : 'decaps') : p.layer;
+const isLight = L => L === 'diff' ? LIGHT_CENTRE[S.dcmap] : S.cmap === 'gray (inverted)';
+
+function buildPanels() {
+  const prev = panels.length ? Math.min(panels[0].W, panels[0].H) : 0;
+  const main = $('#main'); main.innerHTML = '';
+  main.style.gridTemplateColumns = S.layout === 'single' ? '1fr' : 'repeat(3, minmax(0,1fr))';
+  main.style.gridTemplateRows = S.layout === 'grid' ? 'repeat(3, minmax(0,1fr))' : '1fr';
+  panels = panelSpecs().map(sp => {
+    const el = document.createElement('div'), cv = document.createElement('canvas'), tag = document.createElement('div');
+    el.className = 'panel'; tag.className = 'tag'; el.append(cv, tag); main.append(el);
+    const p = Object.assign({el, canvas: cv, tag, W: 0, H: 0}, sp); attachEvents(p); return p;
+  });
+  sizePanels();
+  if (view.moved && prev > 0) { view.zoom *= Math.min(panels[0].W, panels[0].H) / prev; clampView(); } else fit();
+  requestDraw();
+}
+function sizePanels() {
+  const dpr = window.devicePixelRatio || 1;
+  for (const p of panels) {
+    p.W = p.el.clientWidth; p.H = p.el.clientHeight;
+    p.canvas.width = Math.max(1, Math.round(p.W * dpr)); p.canvas.height = Math.max(1, Math.round(p.H * dpr));
+  }
+}
+function fitZoom() { const p = panels[0]; return Math.max(1e-3, Math.min(p.W, p.H) / F().n); }
+function fit() { view.zoom = fitZoom(); view.cx = view.cy = (F().n - 1) / 2; view.moved = false; }
+function clampView() {
+  const n = F().n; view.zoom = Math.min(64, Math.max(fitZoom() / 4, view.zoom));
+  view.cx = Math.min(n - 0.5, Math.max(-0.5, view.cx)); view.cy = Math.min(n - 0.5, Math.max(-0.5, view.cy));
+}
+
+let rafPending = false;
+function requestDraw() { if (!rafPending) { rafPending = true; requestAnimationFrame(() => { rafPending = false; panels.forEach(drawPanel); }); } }
+const d2s = (p, u, v) => [(u - view.cx) * view.zoom + p.W / 2, (v - view.cy) * view.zoom + p.H / 2];
+
+function drawPanel(p) {
+  const ctx = p.canvas.getContext('2d'), dpr = window.devicePixelRatio || 1, f = F(), z = view.zoom, L = effLayer(p);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#06080b'; ctx.fillRect(0, 0, p.canvas.width, p.canvas.height);
+  const st = META.stats[S.field][p.band];
+  p.tag.innerHTML = `<b>${esc(META.bands[p.band].label)}</b> · ${LNAME[L]}` +
+    (L === 'diff' ? ` <span class="lim">±${fsig(S.dlim)} = ±${fv(S.dlim * st.diff.sig)} nJy</span>` : '') +
+    (p.blink && S.blink && L !== 'diff' ? ' <span class="bdot">●</span>' : '');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const img = getImage(S.field, p.band, L);
+  if (!img) {
+    loadBand(S.field, p.band).catch(() => {});
+    ctx.fillStyle = '#8b95a3'; ctx.font = '13px system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`loading ${S.field === 'wide' ? '6′' : '60″'} ${p.band} …`, p.W / 2, p.H / 2); ctx.textAlign = 'left';
+    return;
+  }
+  const [x0, y0] = d2s(p, -0.5, -0.5);
+  ctx.fillStyle = '#222a35'; ctx.fillRect(x0, y0, f.n * z, f.n * z);      // shows where LSST has no data
+  ctx.imageSmoothingEnabled = z < 1; ctx.imageSmoothingQuality = 'high';
+  ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (p.W / 2 - (view.cx + 0.5) * z), dpr * (p.H / 2 - (view.cy + 0.5) * z));
+  ctx.drawImage(img, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawOverlays(ctx, p, L);
+}
+
+function drawOverlays(ctx, p, L) {
+  const f = F(), arc = view.zoom / f.pix, light = isLight(L), W = p.W, H = p.H;
+  const C = light ? {tgt: '#111', pin: '#b26b00', sel: '#000', cand: '#a21caf', pos: '#c81e1e', neg: '#1d4ed8', cross: '#0e7490'}
+                  : {tgt: '#fff', pin: '#ffd34d', sel: '#fff', cand: '#f0a0ff', pos: '#ff7a7a', neg: '#6fb6ff', cross: 'rgba(110,231,255,.95)'};
+  const vis = (x, y, m = 30) => x > -m && y > -m && x < W + m && y < H + m;
+  const ring = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke(); };
+  ctx.lineWidth = 1.3; ctx.font = '11px system-ui,sans-serif';
+  if (S.show.stars) {
+    const a = STARPIX[S.field][p.band], r = Math.max(5, 1.8 * arc);
+    for (let k = 0; k < a.length; k += 3) {
+      const dm = a[k + 2]; if (Math.abs(dm) < S.starThr || !inField(a[k], a[k + 1], f)) continue;
+      const [x, y] = d2s(p, a[k], a[k + 1]); if (!vis(x, y)) continue;
+      ctx.strokeStyle = dm > 0 ? C.neg : C.pos; ring(x, y, r);
+      if (arc > 6) { ctx.fillStyle = ctx.strokeStyle; ctx.fillText(sgn(dm, 2), x + r + 2, y + r + 10); }
+    }
+  }
+  if (S.show.cands) {
+    const r = Math.max(8, 2.4 * arc); ctx.setLineDash([4, 3]); ctx.strokeStyle = C.cand; ctx.fillStyle = C.cand;
+    for (const {c, u, v} of CANDPIX[S.field]) { if (!inField(u, v, f)) continue; const [x, y] = d2s(p, u, v); if (!vis(x, y)) continue; ring(x, y, r); ctx.fillText(c.id, x + r * 0.75 + 2, y - r * 0.75 - 1); }
+    ctx.setLineDash([]);
+  }
+  if (S.show.target) {
+    const c = (f.n - 1) / 2, [x, y] = d2s(p, c, c), g = Math.max(6, 1.6 * arc), l = Math.max(11, 2.6 * arc);
+    if (vis(x, y)) { ctx.strokeStyle = C.tgt; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x + g, y); ctx.lineTo(x + g + l, y); ctx.moveTo(x, y + g); ctx.lineTo(x, y + g + l); ctx.stroke(); ctx.lineWidth = 1.3; }
+  }
+  if (S.show.pins) {
+    const r = Math.max(8, 1.6 * arc);
+    for (const pn of pins) {
+      const [u, v] = sky2pix(pn.ra, pn.dec, f); if (!inField(u, v, f)) continue;
+      const [x, y] = d2s(p, u, v); if (!vis(x, y)) continue;
+      const sel = pn.id === selPin; ctx.strokeStyle = sel ? C.sel : C.pin; ctx.lineWidth = sel ? 2 : 1.5; ring(x, y, r);
+      ctx.fillStyle = ctx.strokeStyle; ctx.font = 'bold 11px system-ui,sans-serif'; ctx.fillText(String(pn.n), x + r * 0.72 + 2, y + r * 0.72 + 9);
+      ctx.font = '11px system-ui,sans-serif'; ctx.lineWidth = 1.3;
+    }
+  }
+  if (flashAt && performance.now() - flashAt.t < 1500) {
+    const [u, v] = sky2pix(flashAt.ra, flashAt.dec, f), [x, y] = d2s(p, u, v), k = (performance.now() - flashAt.t) / 1500;
+    ctx.strokeStyle = C.sel; ctx.globalAlpha = 1 - k; ctx.lineWidth = 2; ring(x, y, 10 + 30 * k); ctx.globalAlpha = 1; ctx.lineWidth = 1.3;
+  }
+  if (S.show.cross && hover) {
+    const [x, y] = d2s(p, hover.u, hover.v), g = 7, l = 16; ctx.strokeStyle = C.cross; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x - g - l, y); ctx.lineTo(x - g, y); ctx.moveTo(x + g, y); ctx.lineTo(x + g + l, y);
+    ctx.moveTo(x, y - g - l); ctx.lineTo(x, y - g); ctx.moveTo(x, y + g); ctx.lineTo(x, y + g + l); ctx.stroke();
+  }
+  if (S.show.scale && W > 150 && H > 120) {      // white over a dark outline: readable on any background
+    const opts = [0.5, 1, 2, 3, 5, 10, 15, 20, 30, 60, 120, 180];
+    let len = opts[0]; for (const o of opts) if (o * arc <= 0.24 * W) len = o;
+    const bx = 14, by = H - 16, bl = len * arc, ox = W - 16, oy = H - 14, a = 20;
+    const paths = () => {
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bl, by);
+      ctx.moveTo(ox, oy); ctx.lineTo(ox, oy - a); ctx.moveTo(ox, oy); ctx.lineTo(ox - a, oy);
+      ctx.moveTo(ox, oy - a - 4); ctx.lineTo(ox - 3, oy - a + 2); ctx.lineTo(ox + 3, oy - a + 2); ctx.closePath();
+      ctx.moveTo(ox - a - 4, oy); ctx.lineTo(ox - a + 2, oy - 3); ctx.lineTo(ox - a + 2, oy + 3); ctx.closePath();
+    };
+    const label = [[len < 60 ? `${len}″` : `${len / 60}′`, bx + bl / 2, by - 5, 'center'], ['N', ox, oy - a - 7, 'center'], ['E', ox - a - 7, oy + 4, 'right']];
+    ctx.save(); ctx.font = '600 11px system-ui,sans-serif'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 4.5; paths(); ctx.stroke();
+    for (const [t, x, y, al] of label) { ctx.textAlign = al; ctx.lineWidth = 3; ctx.strokeText(t, x, y); }
+    ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 1.8; paths(); ctx.stroke(); ctx.fill();
+    for (const [t, x, y, al] of label) { ctx.textAlign = al; ctx.fillText(t, x, y); }
+    ctx.restore();
+  }
+}
+
+// ---------------------------------------------------------------- interaction
+function attachEvents(p) {
+  const cv = p.canvas; let down = null;
+  cv.addEventListener('pointerdown', e => { if (e.button !== 0) return; cv.setPointerCapture(e.pointerId); down = {x: e.offsetX, y: e.offsetY, cx: view.cx, cy: view.cy, moved: false}; });
+  cv.addEventListener('pointermove', e => {
+    lastPanel = p;
+    if (down) {
+      const dx = e.offsetX - down.x, dy = e.offsetY - down.y;
+      if (!down.moved && Math.hypot(dx, dy) > 4) down.moved = true;
+      if (down.moved) { view.cx = down.cx - dx / view.zoom; view.cy = down.cy - dy / view.zoom; view.moved = true; clampView(); }
+    }
+    setHover(p, e.offsetX, e.offsetY);
+  });
+  cv.addEventListener('pointerup', e => { if (down && !down.moved) onClick(p, e.offsetX, e.offsetY); down = null; });
+  cv.addEventListener('pointercancel', () => { down = null; });
+  cv.addEventListener('pointerleave', () => { if (!down) { hover = null; updateReadout(); requestDraw(); } });
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(p, e.offsetX, e.offsetY, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, {passive: false});
+}
+function setHover(p, sx, sy) {
+  const u = (sx - p.W / 2) / view.zoom + view.cx, v = (sy - p.H / 2) / view.zoom + view.cy;
+  hover = inField(u, v) ? {u, v} : null; updateReadout(); requestDraw();
+}
+function zoomAt(p, sx, sy, k) {
+  const z0 = view.zoom, u = (sx - p.W / 2) / z0 + view.cx, v = (sy - p.H / 2) / z0 + view.cy;
+  view.zoom = z0 * k; clampView(); const z1 = view.zoom;
+  view.cx = u - (sx - p.W / 2) / z1; view.cy = v - (sy - p.H / 2) / z1; view.moved = true; clampView(); requestDraw();
+}
+const zoomCentre = k => { const p = panels[0]; zoomAt(p, p.W / 2, p.H / 2, k); };
+
+function snapTo(fk, band, L, u, v) {
+  const d = DATA[fk][band]; if (!d) return null;
+  const f = F(fk), n = f.n, a = d[L], st = META.stats[fk][band][L];
+  const Rs = Math.max(2, Math.round(0.8 / f.pix)), ui = Math.round(u), vi = Math.round(v), Ro = Rs + 6;
+  if (ui - Ro < 0 || vi - Ro < 0 || ui + Ro >= n || vi + Ro >= n) return null;
+  const ann = [];
+  for (let y = vi - Ro; y <= vi + Ro; y++) for (let x = ui - Ro; x <= ui + Ro; x++) { const r = Math.hypot(x - ui, y - vi), w = a[y * n + x]; if (r >= Rs + 3 && r <= Ro && Number.isFinite(w)) ann.push(w); }
+  const bg = median(ann); if (!Number.isFinite(bg)) return null;
+  let best = 0, bu = ui, bv = vi, sign = 1;
+  for (let y = vi - Rs; y <= vi + Rs; y++) for (let x = ui - Rs; x <= ui + Rs; x++) {
+    if (Math.hypot(x - ui, y - vi) > Rs) continue; const w = a[y * n + x] - bg; if (!Number.isFinite(w)) continue;
+    const m = L === 'diff' ? Math.abs(w) : w; if (m > best) { best = m; bu = x; bv = y; sign = L === 'diff' ? Math.sign(w) || 1 : 1; }
+  }
+  if (best < 3 * st.sig) return null;
+  const rc = Math.max(1, Math.round(0.5 / f.pix)); let sw = 0, su = 0, sv = 0;
+  for (let y = bv - rc; y <= bv + rc; y++) for (let x = bu - rc; x <= bu + rc; x++) { const w = sign * (a[y * n + x] - bg); if (w > 0 && Number.isFinite(w)) { sw += w; su += w * x; sv += w * y; } }
+  return sw > 0 ? [su / sw, sv / sw] : [bu, bv];
+}
+function onClick(p, sx, sy) {
+  const f = F(); let u = (sx - p.W / 2) / view.zoom + view.cx, v = (sy - p.H / 2) / view.zoom + view.cy;
+  if (!inField(u, v)) return;
+  const hit = S.show.pins && pins.find(pn => { const [pu, pv] = sky2pix(pn.ra, pn.dec, f); return Math.hypot((pu - u) * view.zoom, (pv - v) * view.zoom) < 9; });
+  if (hit) { selectPin(hit.id); return; }
+  if (!S.clickPin) return;
+  pinAt(p, u, v);
+}
+function pinAt(p, u, v) {
+  const L = effLayer(p); let snapped = false;
+  if (S.snap) { const s = snapTo(S.field, p.band, L, u, v); if (s) { [u, v] = s; snapped = true; } }
+  const [ra, dec] = pix2sky(u, v);
+  addPin(ra, dec, {field: S.field, band: p.band, layer: L, snapped});
+}
+
+// ---------------------------------------------------------------- pins
+function loadPins() { try { pins = JSON.parse(localStorage.getItem(PINKEY) || '[]').filter(p => Number.isFinite(p.ra) && Number.isFinite(p.dec)); } catch (e) { pins = []; } }
+function savePins() { try { localStorage.setItem(PINKEY, JSON.stringify(pins)); } catch (e) {} }
+function addPin(ra, dec, info) {
+  const n = pins.reduce((m, q) => Math.max(m, q.n), 0) + 1;
+  const pn = Object.assign({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n, ra, dec, note: '', t: new Date().toISOString()}, info);
+  pins.push(pn); selPin = pn.id; savePins(); renderPins(); requestDraw();
+  flash(`Pin ${n}  ${fdeg(ra, dec)}${info && info.snapped ? '  (snapped to peak)' : ''}`);
+}
+function selectPin(id) {
+  selPin = id; renderPins(); requestDraw();
+  const el = document.querySelector(`.pin[data-id="${id}"]`); if (el) el.scrollIntoView({block: 'nearest'});
+}
+function pinPhot(pn) {
+  return BANDS.map(b => {
+    const d = DATA[S.field][b]; if (!d) return {b, txt: '…'};
+    const [u, v] = sky2pix(pn.ra, pn.dec), r = apAt(d, F(), u, v); if (!r) return {b, txt: 'no data'};
+    const s = apSigma(S.field, b);
+    return {b, r, s, cells: [`Δm ${r.dm == null ? '—' : sgn(r.dm, 2)}`, `ΔF ${fv(r.fx)} nJy`, s ? `${sgn(r.fx / s, 1)}σ` : '']};
+  });
+}
+const PICKED = {decaps: 'DECaPS2', lsst: 'LSST', diff: 'difference', goto: '', candidate: ''};
+function pickedText(pn) {
+  if (pn.layer === 'goto') return 'entered with Go to';
+  if (pn.layer === 'candidate') return 'from the flagged list';
+  return `picked on ${pn.band} ${PICKED[pn.layer] || ''}${pn.snapped ? ' (snapped)' : ''}`;
+}
+function renderPins() {
+  if (!META) return;
+  $('#pinCount').textContent = pins.length ? `· ${pins.length}` : '';
+  const box = $('#pinList');
+  if (!pins.length) { box.innerHTML = '<p class="empty">Click on any image to drop a pin; its RA, Dec and brightness change appear here and are saved in this browser.</p>'; return; }
+  box.innerHTML = pins.map(pn => {
+    const [e, n] = sky2std(pn.ra, pn.dec), ph = pinPhot(pn);
+    return `<div class="pin${pn.id === selPin ? ' sel' : ''}" data-id="${pn.id}">
+      <div class="ph"><span class="pn">${pn.n}</span><span class="co mono">${fdeg(pn.ra, pn.dec)}</span><button data-act="cdeg" title="copy decimal degrees">copy</button></div>
+      <div class="co2 mono"><span>${fsex(pn.ra, pn.dec)}</span><button data-act="csex" title="copy sexagesimal">copy</button></div>
+      <div class="meta">ΔE ${sgn(e)}″ ΔN ${sgn(n)}″ from Gaia20ehk · ${esc(pickedText(pn))}</div>
+      <table class="dm mono">${ph.map(q => `<tr><td>${q.b}</td>${q.cells ? q.cells.map(c => `<td>${c}</td>`).join('') : `<td colspan="3" style="text-align:left">${q.txt}</td>`}</tr>`).join('')}</table>
+      <input class="note" type="text" placeholder="note" value="${esc(pn.note || '')}">
+      <div class="pa"><button data-act="go">centre</button><button data-act="del">delete</button></div>
+    </div>`;
+  }).join('') + `<p class="hint">Δm = LSST − DECaPS2 in a 1.2″ aperture (${S.field === 'wide' ? '6′' : '60″'} images); ΔF in nJy, σ from random apertures on the difference image.</p>`;
+}
+function pinsCSV() {
+  const head = 'n,ra_deg,dec_deg,ra_hms,dec_dms,dE_arcsec,dN_arcsec,' + BANDS.map(b => `dm_${b},dF_${b}_nJy`).join(',') + ',field_for_phot,picked_band,picked_layer,note';
+  const rows = pins.map(pn => {
+    const [e, n] = sky2std(pn.ra, pn.dec), ph = pinPhot(pn);
+    const phot = ph.map(q => q.r ? `${q.r.dm == null ? '' : q.r.dm.toFixed(3)},${Math.round(q.r.fx)}` : ',').join(',');
+    return [pn.n, pn.ra.toFixed(6), pn.dec.toFixed(6), hms(pn.ra), dms(pn.dec), e.toFixed(2), n.toFixed(2), phot, S.field, pn.band, pn.layer, `"${String(pn.note || '').replace(/"/g, '""')}"`].join(',');
+  });
+  return [head, ...rows].join('\n');
+}
+function centreOn(ra, dec) {
+  let [u, v] = sky2pix(ra, dec);
+  if (!inField(u, v) && S.field === 'core') { setField('wide'); [u, v] = sky2pix(ra, dec); }
+  if (!inField(u, v)) { flash('That position is outside both fields'); return false; }
+  view.cx = u; view.cy = v; const minZ = Math.min(panels[0].W, panels[0].H) / (24 / F().pix);
+  if (view.zoom < minZ) view.zoom = minZ;
+  view.moved = true; clampView(); flashAt = {ra, dec, t: performance.now()};
+  const tick = () => { requestDraw(); if (flashAt && performance.now() - flashAt.t < 1550) requestAnimationFrame(tick); };
+  tick(); return true;
+}
+
+// ---------------------------------------------------------------- candidates & about
+function renderCands() {
+  const c = META.candidates, s = META.stars;
+  $('#candHint').innerHTML = `Matched stars whose 1.2″-aperture Δm differs from the band median by more than max(6σ, 0.3 mag): thresholds ${BANDS.map(b => `${b} ${s[b].threshold.toFixed(2)}`).join(', ')} mag. Single-band flags, not vetted; <b>*</b> marks the flagged band. Click to centre.`;
+  $('#candList').innerHTML = c.map(x => `<div class="cand" data-ra="${x.ra}" data-dec="${x.dec}" data-band="${x.flagged[0]}"><span class="cid">${x.id}</span>
+      <span class="cdm mono">${BANDS.map(b => x.dm[b] == null ? `${b} —` : (x.flagged.includes(b) ? `<b>${b} ${sgn(x.dm[b], 2)}*</b>` : `${b} ${sgn(x.dm[b], 2)}`)).join('  ')}</span>
+      <button data-act="pin">pin</button></div>`).join('') || '<p class="empty">none</p>';
+}
+function buildAbout() {
+  const t = META.target, B = META.bands;
+  $('#hdrCoord').textContent = `${hms(t.ra)} ${dms(t.dec)}`;
+  $('#aboutBody').innerHTML = `
+    <p>Gaia20ehk, RA ${t.ra.toFixed(6)}, Dec ${t.dec.toFixed(6)} (${fsex(t.ra, t.dec)}), ICRS. Row 0 is north and column 0 is east in every image.</p>
+    <table><tr><th>band</th><th>Δm 60″</th><th>Δm 6′</th><th>stars σ</th><th>N</th></tr>
+    ${BANDS.map(b => `<tr><td>${esc(B[b].label)}</td><td>${sgn(B[b].target_dmag.core, 2)}</td><td>${sgn(B[b].target_dmag.wide, 2)}</td><td>${B[b].star_scatter.toFixed(3)}</td><td>${B[b].n_stars}</td></tr>`).join('')}</table>
+    <p class="muted small">Δm = LSST − DECaPS2 for the target (positive = fainter in LSST); "stars σ" is the robust scatter of Δm for the N matched stars in the 6′ field.</p>
+    <ul>
+      <li><b>Rubin LSST</b>: DP2 LSSTCam visit images in nJy. i = ${esc(B.i.lsst_epochs.core)} for the 60″ field and ${esc(B.i.lsst_epochs.wide)} alone for the 6′ field; z = ${esc(B.z.lsst_epochs.core)}; y = ${esc(B.y.lsst_epochs.core)} (UT). Resampled to north-up tangent-plane grids on the target at 0.2″/px; the 6′ field is binned 2×2 to 0.4″/px for this page. LSST covers ${BANDS.map(b => Math.round(100 * META.stats.wide[b].lsst.cover) + '%').join(', ')} of the 6′ field in i, z, y.</li>
+      <li><b>DECaPS2</b>: i, z, Y coadd cutouts from the Legacy Surveys viewer (layer decaps2, 0.262″/px), resampled to the same grids and re-registered to LSST with an affine fit to matched star centroids (≈30 mas scatter). The cutout header carries no observation dates.</li>
+      <li><b>PSF and flux matching</b>: one 11×11-pixel convolution kernel per band, every kernel pixel a free parameter, plus a constant background, fitted by least squares on bright unsaturated stars (<a href="https://arxiv.org/abs/0802.1273" target="_blank" rel="noopener">Bramich 2008, arXiv:0802.1273</a>). The sharper image is convolved to the broader one, so both layers sit on the LSST nJy scale (60″: ${BANDS.map(b => `${b} ${B[b].psf_match.core.startsWith('LSST') ? 'LSST' : 'DECaPS2'} convolved`).join(', ')}).</li>
+      <li>Pins and the table use 1.2″-radius apertures with a 3–5″ sky annulus; ΔF significance comes from the scatter of random apertures on the difference image.</li>
+      <li>Caveats: saturated star cores leave residuals; the LSST y visit has diagonal streaks along its detector rows; LSST bands were taken on different nights; values are stored as float16 (≈0.05% precision).</li>
+    </ul>`;
+}
+
+// ---------------------------------------------------------------- controls
+function setField(fk) {
+  if (fk === S.field) return;
+  const fo = F(), [ra, dec] = pix2sky(view.cx, view.cy, fo), arcPerPx = fo.pix / view.zoom, wasMoved = view.moved;
+  S.field = fk; const fn = F();
+  if (wasMoved) { [view.cx, view.cy] = sky2pix(ra, dec, fn); view.zoom = fn.pix / arcPerPx; clampView(); } else fit();
+  hover = null; syncUI(); loadField(fk); renderPins(); requestDraw(); updateReadout();
+}
+function setBand(b) { S.band = b; syncUI(); requestDraw(); updateReadout(); }
+function setLayer(L) { S.layer = L; if (S.layout === 'row' || S.layout === 'grid') S.layout = 'single'; if (L === 'diff' && S.blink) setBlink(false); syncUI(); buildPanels(); }
+function setLayout(lo) { S.layout = lo; if ((lo === 'row' || lo === 'grid') && S.blink) setBlink(false); syncUI(); buildPanels(); }
+function setBlink(on) {
+  S.blink = on; S.phase = 0; clearInterval(blinkTimer);
+  if (on) {
+    if (S.layout === 'row' || S.layout === 'grid') { S.layout = 'single'; buildPanels(); }
+    if (S.layer === 'diff') { S.layer = 'decaps'; buildPanels(); }
+    blinkTimer = setInterval(() => { S.phase ^= 1; requestDraw(); }, S.blinkMs);
+  }
+  syncUI(); requestDraw();
+}
+function flipDL() {
+  if (S.layout === 'row' || S.layout === 'grid') return;
+  S.layer = S.layer === 'decaps' ? 'lsst' : 'decaps'; syncUI(); buildPanels();
+}
+
+function syncUI() {
+  const seg = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  seg('segField', S.field); seg('segBand', S.band); seg('segLayout', S.layout);
+  const layerOn = S.layout === 'single' || S.layout === 'bands';
+  document.querySelectorAll('#segLayer button').forEach(b => { b.classList.toggle('on', layerOn && b.dataset.v === S.layer); });
+  $('#blinkBtn').classList.toggle('on', S.blink);
+  $('#blinkMs').value = S.blinkMs; $('#blinkMsV').textContent = `${S.blinkMs} ms`;
+  $('#fn').value = S.fn; $('#cmap').value = S.cmap; $('#dcmap').value = S.dcmap;
+  $('#black').value = S.black; $('#white').value = Math.log10(S.white); $('#soft').value = Math.log10(S.soft); $('#dlim').value = Math.log10(S.dlim);
+  const st = META.stats[S.field][S.band];
+  $('#blackV').textContent = (S.black >= 0 ? '+' : '−') + Math.abs(S.black).toFixed(1) + 'σ'; $('#blackV').title = `${fv(S.black * st.lsst.sig)} nJy/px`;
+  $('#whiteV').textContent = fsig(S.white); $('#whiteV').title = `${fv(S.white * st.lsst.sig)} nJy/px`;
+  $('#softV').textContent = fsig(S.soft); $('#softV').title = `${fv(S.soft * st.lsst.sig)} nJy/px`;
+  $('#dlimV').textContent = '±' + fsig(S.dlim); $('#dlimV').title = `±${fv(S.dlim * st.diff.sig)} nJy/px`;
+  $('#softRow').style.display = S.fn === 'asinh' ? '' : 'none';
+  $('#starThrV').textContent = S.starThr.toFixed(2) + ' mag'; $('#starThr').value = S.starThr;
+  for (const [id, k] of [['ovTarget', 'target'], ['ovPins', 'pins'], ['ovCands', 'cands'], ['ovStars', 'stars'], ['ovCross', 'cross'], ['ovScale', 'scale']]) $('#' + id).checked = S.show[k];
+  $('#clickPin').checked = S.clickPin; $('#snap').checked = S.snap;
+}
+
+function buildUI() {
+  for (const k of Object.keys(CMAPS)) $('#cmap').add(new Option(k, k));
+  for (const k of Object.keys(DCMAPS)) $('#dcmap').add(new Option(k, k));
+  const segClick = (id, fn) => $('#' + id).addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) fn(b.dataset.v); });
+  segClick('segField', setField); segClick('segBand', setBand); segClick('segLayout', setLayout); segClick('segLayer', setLayer);
+  $('#blinkBtn').onclick = () => setBlink(!S.blink);
+  $('#blinkMs').oninput = e => { S.blinkMs = +e.target.value; if (S.blink) setBlink(true); else syncUI(); };
+  const live = (id, fn) => $('#' + id).addEventListener('input', e => { fn(e.target); syncUI(); requestDraw(); });
+  live('fn', t => S.fn = t.value); live('cmap', t => S.cmap = t.value); live('dcmap', t => S.dcmap = t.value);
+  live('black', t => S.black = +t.value); live('white', t => S.white = +(10 ** +t.value).toPrecision(3));
+  live('soft', t => S.soft = +(10 ** +t.value).toPrecision(3)); live('dlim', t => S.dlim = +(10 ** +t.value).toPrecision(3));
+  live('starThr', t => S.starThr = +t.value);
+  for (const [id, k] of [['ovTarget', 'target'], ['ovPins', 'pins'], ['ovCands', 'cands'], ['ovStars', 'stars'], ['ovCross', 'cross'], ['ovScale', 'scale']]) live(id, t => S.show[k] = t.checked);
+  live('clickPin', t => S.clickPin = t.checked); live('snap', t => S.snap = t.checked);
+  document.querySelector('.presets').addEventListener('click', e => {
+    const p = e.target.dataset.p; if (!p) return;
+    Object.assign(S, {default: {fn: 'asinh', black: -1.5, white: 300, soft: 3}, faint: {fn: 'linear', black: -2, white: 12}, bright: {fn: 'log', black: -1, white: 5000}}[p]);
+    syncUI(); requestDraw();
+  });
+  $('#zIn').onclick = () => zoomCentre(1.6); $('#zOut').onclick = () => zoomCentre(1 / 1.6); $('#zFit').onclick = () => { fit(); requestDraw(); };
+  const go = () => {
+    const c = parseCoord($('#gotoTxt').value); if (!c) { flash('Could not read that position: use "ra dec" in degrees or hh:mm:ss ±dd:mm:ss'); return; }
+    if (centreOn(c[0], c[1]) && $('#gotoPin').checked) addPin(c[0], c[1], {field: S.field, band: S.band, layer: 'goto'});
+  };
+  $('#gotoBtn').onclick = go; $('#gotoTxt').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $('#pinList').addEventListener('click', e => {
+    const b = e.target.closest('button'), card = e.target.closest('.pin'); if (!card) return;
+    const pn = pins.find(q => q.id === card.dataset.id); if (!pn) return;
+    if (!b) { if (!e.target.matches('input')) selectPin(pn.id); return; }
+    const act = b.dataset.act;
+    if (act === 'cdeg') copyText(fdeg(pn.ra, pn.dec));
+    else if (act === 'csex') copyText(fsex(pn.ra, pn.dec));
+    else if (act === 'go') { selPin = pn.id; centreOn(pn.ra, pn.dec); renderPins(); }
+    else if (act === 'del') { pins = pins.filter(q => q.id !== pn.id); savePins(); renderPins(); requestDraw(); }
+  });
+  $('#pinList').addEventListener('input', e => {
+    if (!e.target.matches('input.note')) return; const pn = pins.find(q => q.id === e.target.closest('.pin').dataset.id);
+    if (pn) { pn.note = e.target.value; savePins(); }
+  });
+  $('#copyAll').onclick = () => pins.length ? copyText(pinsCSV()) : flash('No pins yet');
+  $('#dlCsv').onclick = () => {
+    if (!pins.length) { flash('No pins yet'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pinsCSV() + '\n'], {type: 'text/csv'}));
+    a.download = 'gaia20ehk_field_pins.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  let clearArmed = null;
+  $('#clearPins').onclick = e => {
+    if (!pins.length) return;
+    if (clearArmed) { clearTimeout(clearArmed); clearArmed = null; e.target.textContent = 'Clear'; pins = []; selPin = null; savePins(); renderPins(); requestDraw(); return; }
+    e.target.textContent = 'Click again'; clearArmed = setTimeout(() => { clearArmed = null; e.target.textContent = 'Clear'; }, 2500);
+  };
+  $('#candList').addEventListener('click', e => {
+    const row = e.target.closest('.cand'); if (!row) return; const ra = +row.dataset.ra, dec = +row.dataset.dec;
+    if (e.target.closest('button')) addPin(ra, dec, {field: S.field, band: row.dataset.band, layer: 'candidate', note: row.querySelector('.cid').textContent});
+    else { if (row.dataset.band !== S.band) setBand(row.dataset.band); centreOn(ra, dec); }
+  });
+  const bare = () => { const a = document.querySelector('.app'); a.classList.toggle('bare'); $('#bareBtn').textContent = a.classList.contains('bare') ? 'Show controls' : 'Hide controls'; };
+  $('#bareBtn').onclick = bare;
+  const help = $('#help');
+  $('#helpBtn').onclick = () => { help.hidden = false; }; help.onclick = () => { help.hidden = true; };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { help.hidden = true; return; }
+    if (e.target.matches('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (k >= '1' && k <= '3') setBand(BANDS[+k - 1]);
+    else if (k === 'd') setLayer('decaps'); else if (k === 'l') setLayer('lsst'); else if (k === 'x') setLayer('diff');
+    else if (k === ' ') { e.preventDefault(); flipDL(); }
+    else if (k === 'b') setBlink(!S.blink);
+    else if (k === 'v') setLayout(LAYOUTS[(LAYOUTS.indexOf(S.layout) + 1) % LAYOUTS.length]);
+    else if (k === 'f') setField(S.field === 'core' ? 'wide' : 'core');
+    else if (k === 'r') { fit(); requestDraw(); }
+    else if (k === '+' || k === '=') zoomCentre(1.6); else if (k === '-' || k === '_') zoomCentre(1 / 1.6);
+    else if (k === 'p' && hover && lastPanel) pinAt(lastPanel, hover.u, hover.v);
+    else if (k === 'c' && hover) { const [ra, dec] = pix2sky(hover.u, hover.v); copyText(fdeg(ra, dec)); }
+    else if (k === 'u') bare();
+    else if (k === '?' || k === 'h') help.hidden = !help.hidden;
+  });
+  new ResizeObserver(() => { const prev = panels.length ? Math.min(panels[0].W, panels[0].H) : 0; sizePanels();
+    if (view.moved && prev > 0) { view.zoom *= Math.min(panels[0].W, panels[0].H) / prev; clampView(); } else if (panels.length) fit(); requestDraw(); }).observe($('#main'));
+}
+
+function updateReadout() {
+  const el = $('#readout');
+  if (!META) return;
+  if (!hover) { el.innerHTML = '<span class="muted" style="font-family:system-ui,sans-serif">Hover over an image. Drag to pan, scroll to zoom, click to drop a pin.</span>'; return; }
+  const f = F(), [ra, dec] = pix2sky(hover.u, hover.v), [e, n] = sky2std(ra, dec);
+  const ui = Math.min(f.n - 1, Math.max(0, Math.round(hover.u))), vi = Math.min(f.n - 1, Math.max(0, Math.round(hover.v))), k = vi * f.n + ui;
+  const rows = BANDS.map(b => {
+    const d = DATA[S.field][b], st = META.stats[S.field][b];
+    if (!d) return `<tr><td>${b}</td><td colspan="4" class="muted">loading…</td></tr>`;
+    const x = d.diff[k] - st.diff.med;
+    return `<tr class="${b === S.band ? 'cur' : ''}"><td>${b}</td><td>${fv(d.decaps[k] - st.decaps.med)}</td><td>${fv(d.lsst[k] - st.lsst.med)}</td><td>${fv(x)}</td><td>${Number.isFinite(x) ? sgn(x / st.diff.sig, 1) : '—'}</td></tr>`;
+  }).join('');
+  // nearest matched star within 1"
+  let star = '';
+  const parts = BANDS.map(b => {
+    const a = STARPIX[S.field][b]; let best = 1.0 / f.pix, dm = null;
+    for (let q = 0; q < a.length; q += 3) { const r = Math.hypot(a[q] - hover.u, a[q + 1] - hover.v); if (r < best) { best = r; dm = a[q + 2]; } }
+    return dm == null ? null : `${b} ${sgn(dm, 2)}`;
+  });
+  if (parts.some(Boolean)) star = `<div class="small" style="margin-top:4px">matched star Δm: ${parts.map((x, i) => x || `${BANDS[i]} —`).join(' · ')}</div>`;
+  const cand = CANDPIX[S.field].find(c => Math.hypot(c.u - hover.u, c.v - hover.v) < 1.2 / f.pix);
+  el.innerHTML = `<div class="cl">${fdeg(ra, dec)}</div><div class="cl">${fsex(ra, dec)}</div>
+    <div class="muted small">ΔE ${sgn(e)}″ · ΔN ${sgn(n)}″ · r ${Math.hypot(e, n).toFixed(2)}″ · px ${ui}, ${vi}</div>
+    <table><tr><th></th><th>DECaPS2</th><th>LSST</th><th>diff</th><th>/σ</th></tr>${rows}</table>
+    <div class="muted small">nJy per ${f.pix}″ pixel, sky median subtracted · <kbd>c</kbd> copy · <kbd>p</kbd> pin</div>${star}${cand ? `<div class="small" style="color:#f0a0ff">${cand.c.id} (flagged change)</div>` : ''}`;
+}
+
+// ---------------------------------------------------------------- start
+async function init() {
+  try {
+    const r = await fetch('data/meta.json'); if (!r.ok) throw new Error(`HTTP ${r.status} for data/meta.json`);
+    META = await r.json();
+  } catch (err) { showError(err); return; }
+  precompute(); loadPins(); buildUI(); buildAbout(); syncUI(); buildPanels(); renderCands(); renderPins(); updateReadout();
+  await loadField('core');
+  // console access for scripting, e.g. __gaia20ehk.pins or __gaia20ehk.centreOn(ra, dec)
+  window.__gaia20ehk = {S, view, META, DATA, get pins() { return pins; }, setField, setBand, setLayer, setLayout, setBlink, centreOn, addPin, parseCoord, pix2sky, sky2pix, hms, dms, apAt};
+}
+init();
+})();
+</script>
+</body>
+</html>
