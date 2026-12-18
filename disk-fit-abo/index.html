@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZTF18aboksfn: play with the ring-disc model</title>
+<meta name="description" content="Interactive exorings model of the 2018 eclipse of ZTF18aboksfn: change the disc geometry and transmission profile, solve or optimise it, and compare with ZTF, ATLAS, Gaia and ASAS-SN photometry.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<style>
+:root{--bg:#edf0f5;--panel:#fff;--ink:#17202e;--muted:#5b677a;--line:#d4dae4;--accent:#b0500a;--ring:#9e1b1b;--good:#1f7a3a;--bad:#a8261b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}
+header{padding:18px 24px 8px}
+h1{font:600 22px "IBM Plex Sans Condensed",sans-serif;margin:0 0 4px}
+header p{margin:2px 0;color:var(--muted);max-width:1100px}
+main{display:grid;grid-template-columns:330px 1fr;gap:14px;padding:10px 24px 24px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.panel h2{font:600 13px "IBM Plex Sans Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.ctl{display:grid;grid-template-columns:1fr 66px;gap:2px 8px;align-items:center;margin:6px 0}
+.ctl label{font-size:12.5px}
+.ctl input[type=range]{grid-column:1/3;width:100%;accent-color:var(--accent)}
+.ctl output{font:12px "IBM Plex Mono",monospace;text-align:right}
+select,button{font:13px "IBM Plex Sans",sans-serif}
+select{width:100%;padding:4px}
+button{border:1px solid var(--line);background:#f6f7fa;border-radius:6px;padding:6px 9px;cursor:pointer;margin:3px 3px 3px 0}
+button:hover{background:#eef1f6}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.primary:hover{background:#934208}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chk{font-size:12.5px;display:flex;gap:6px;align-items:center;margin:3px 0}
+.desc{font-size:12px;color:var(--muted);margin:4px 0 8px;min-height:2.6em}
+.stats{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:12.5px}
+.stats span:nth-child(even){font:12.5px "IBM Plex Mono",monospace;text-align:right}
+.big{font:600 20px "IBM Plex Mono",monospace}
+.warn{color:var(--bad);font-size:12px}
+.note{font-size:12px;color:var(--muted)}
+.right{display:flex;flex-direction:column;gap:14px;min-width:0}
+canvas{display:block;width:100%;border-radius:4px}
+#sky{background:#f4f1ea;cursor:crosshair}
+#prof{background:#fafbfc;cursor:ns-resize}
+#lc{width:100%;height:470px}
+.hint{font-size:11.5px;color:var(--muted);margin-top:4px}
+footer{padding:0 24px 30px;color:var(--muted);font-size:12px;max-width:1200px}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>ZTF18aboksfn: play with the ring-disc model of the 2018 eclipse</h1>
+<p>A tilted, azimuthally symmetric disc of dust (the <a href="https://github.com/mkenworthy/exorings">exorings</a> model of Kenworthy &amp; Mamajek 2015) passes in front of the star. Change the geometry and the transmission profile, let the page solve or optimise them, and compare the model with the photometry. The model is a line-by-line JavaScript port of exorings, checked against the Python fits (same &chi;&sup2; to 0.1%).</p>
+</header>
+<main>
+<div>
+  <div class="panel">
+    <h2>Start from</h2>
+    <select id="preset"></select>
+    <div class="desc" id="pdesc"></div>
+    <div class="row"><button id="reset">Reset to this model</button></div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <h2>Geometry</h2>
+    <div id="geo"></div>
+    <div class="hint">Times and sizes are in days of the star's motion; distances in au follow from the speed.</div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <h2>Disc structure</h2>
+    <div class="ctl"><label>Profile type</label><span></span>
+      <select id="mode" style="grid-column:1/3"><option value="linear">smooth: T(r) linear between nodes</option><option value="step">rings: constant T in each annulus</option></select></div>
+    <div class="ctl"><label>Number of nodes / annuli</label><output id="Kout"></output>
+      <input type="range" id="K" min="1" max="64" step="1"></div>
+    <div id="hole"></div>
+    <div class="row">
+      <button id="flat">Set all to</button><input id="flatv" type="number" min="0" max="1" step="0.05" value="0.05" style="width:64px">
+      <button id="invert">Invert</button>
+    </div>
+    <div class="hint">Drag the points in the T(r) panel to reshape the disc.</div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <h2>Fit</h2>
+    <div class="row">
+      <button class="primary" id="solve" title="Best transmissions for the current geometry (bounded least squares, as in the Python fits)">Solve T(r)</button>
+      <button class="primary" id="opt" title="Nelder-Mead on the geometry with T(r) solved at every step">Optimise all</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="useA" checked> include ASAS-SN g near the re-brightening</label>
+    <label class="chk"><input type="checkbox" id="pen" checked> keep the hole edge between the two Gaia points (optimiser)</label>
+    <label class="chk"><input type="checkbox" id="win" checked> closest approach within MJD 58219.5&ndash;58232.8 (optimiser)</label>
+    <div class="note" id="optstat"></div>
+  </div>
+</div>
+<div class="right">
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div><span class="note">&chi;&sup2; (ZTF r, ATLAS o in 5-day bins, Gaia G)</span><br><span class="big" id="chi2"></span></div>
+      <div class="stats" id="stats" style="min-width:420px"></div>
+    </div>
+    <div id="wwarn" class="warn"></div>
+  </div>
+  <div class="panel">
+    <h2>The disc on the sky</h2>
+    <canvas id="sky" width="1000" height="360"></canvas>
+    <div class="hint">Shading = opacity 1 &minus; T. Orange: the star's path (its width is the stellar diameter). Gold dot: the star at the time under the cursor in the light curve. Purple: the NEOWISE visit with the W2 brightening.</div>
+  </div>
+  <div class="panel">
+    <h2>Transmission profile T(r)</h2>
+    <canvas id="prof" width="1000" height="250"></canvas>
+    <div class="hint">Grey band: ring radii the star's path never crosses at an observed epoch (the data say nothing there). Green ticks: radii sampled by fitted points.</div>
+  </div>
+  <div class="panel">
+    <h2>Light curve</h2>
+    <div class="row">
+      <label class="chk"><input type="checkbox" id="showN" checked> nightly ZTF / ATLAS (all bands)</label>
+      <label class="chk"><input type="checkbox" id="showF" checked> fitted 5-day bins</label>
+      <label class="chk"><input type="checkbox" id="showW" checked> W2 visit</label>
+    </div>
+    <div id="lc"></div>
+  </div>
+</div>
+</main>
+<footer>
+<p><b>Data.</b> Normalised fluxes from ZTF, ATLAS, Gaia DR4 epoch photometry and ASAS-SN. The &chi;&sup2; uses ZTF r and ATLAS o binned in 5-day bins (inverse-variance means), Gaia G unbinned with errors of at least 10%, and error terms for the star's own variability (fraction of the flux) and for the scatter at the bottom of the eclipse. ASAS-SN g points near MJD 58215&ndash;58240 are corrected for light from a blended neighbour (b = <span id="bdil"></span>, measured at the eclipse floor). ZTF g and ATLAS c are shown but not fitted.</p>
+<p><b>Model.</b> exorings (Kenworthy &amp; Mamajek 2015): a limb-darkened star (15-pixel disc, linear law) behind rings centred at (t0, 0) with inclination i and sky angle &phi;; the star moves along y = impact parameter. Central hole of radius r<sub>hole</sub> and transmission T<sub>hole</sub>; outside it, K nodes from r<sub>hole</sub> to R<sub>out</sub> sampled by 256 thin rings. The speed is in units of v<sub>min</sub> = 42.6 km/s, the van Werkhoven, Kenworthy &amp; Mamajek (2014, Eq. 12) lower limit from the steepest gradient (Gaia, 4.25 per day). BIC = &chi;&sup2; + k ln n with k = 7 + K + 1. Recipe after Pramono, Kenworthy &amp; van Boekel (2024, A&amp;A 688, L11).</p>
+<p><b>Caveat.</b> Any azimuthally symmetric ring system gives a light curve symmetric about closest approach, so the model before MJD ~58225 largely mirrors the egress; few data constrain it there. A rigid disc this large cannot be on a bound circular orbit at these speeds around the 0.81 M&#8857; star.</p>
+</footer>
+<script>
+// exorings model in JavaScript: a direct port of exorings3 (Kenworthy & Mamajek 2015)
+//   make_star_limbd, sky_to_ring, ellipse_nest, ellipse_stellar, ellipse_linalg, ring_grad_line
+// plus the ring construction used in the ZTF18aboksfn fits (central hole + K-node T(r) on NF thin rings).
+"use strict";
+const Engine = (() => {
+  const D2R = Math.PI / 180;
+
+  // exorings3.make_star_limbd: n x n pixel disc, linear limb darkening, normalised to sum 1.
+  // Returns pixel offsets in units of the stellar diameter (exorings: (pix - c) * star_diam / (n - 1)).
+  function makeStar(n, u) {
+    const c = (n - 1) / 2, pts = [];
+    let s = 0;
+    for (let iy = 0; iy < n; iy++) for (let ix = 0; ix < n; ix++) {
+      const dy = iy - c, dx = ix - c;
+      const ren = Math.sqrt(dx * dx + dy * dy) / c;
+      if (ren > 1.0000001) continue;
+      const I = 1 - u * (1 - Math.sqrt(Math.max(0, 1 - ren * ren)));
+      if (!(I > 0)) continue;
+      pts.push([dy / (n - 1), dx / (n - 1), I]); s += I;
+    }
+    for (const p of pts) p[2] /= s;
+    return pts;
+  }
+
+  // ring radii (outer edges; [0] = hole) and transmissions, as in the fits:
+  // radii = [r_hole, linspace(r_hole, R_out, NF+1)[1:]]; thin-ring T from the nodes at ring mid-radii
+  function buildRings(mode, nodes, rHole, tHole, rOut, NF) {
+    const K = nodes.length, radii = new Float64Array(NF + 1), T = new Float64Array(NF + 1);
+    radii[0] = rHole; T[0] = tHole;
+    for (let k = 1; k <= NF; k++) radii[k] = rHole + (rOut - rHole) * k / NF;
+    for (let k = 1; k <= NF; k++) {
+      const mid = 0.5 * (radii[k - 1] + radii[k]);
+      if (mode === "step") {
+        const idx = Math.min(Math.floor((mid - rHole) / (rOut - rHole) * K), K - 1);
+        T[k] = nodes[Math.max(idx, 0)];
+      } else {                                   // np.interp onto K evenly spaced knots
+        if (K === 1) { T[k] = nodes[0]; continue; }
+        const x = (mid - rHole) / (rOut - rHole) * (K - 1);
+        const j = Math.min(Math.max(Math.floor(x), 0), K - 2), w = Math.min(Math.max(x - j, 0), 1);
+        T[k] = nodes[j] * (1 - w) + nodes[j + 1] * w;
+      }
+    }
+    return { radii, T };
+  }
+
+  // weight of node j (0 = hole, 1..K = nodes) in each thin ring: the matrix W of the fits
+  function nodeWeights(mode, K, rHole, rOut, NF) {
+    const W = [];                                    // W[k] = list of [j, w]
+    W.push([[0, 1]]);
+    for (let k = 1; k <= NF; k++) {
+      const r0 = rHole + (rOut - rHole) * (k - 1) / NF, r1 = rHole + (rOut - rHole) * k / NF, mid = 0.5 * (r0 + r1);
+      if (mode === "step") {
+        const idx = Math.min(Math.floor((mid - rHole) / (rOut - rHole) * K), K - 1);
+        W.push([[1 + Math.max(idx, 0), 1]]);
+      } else if (K === 1) {
+        W.push([[1, 1]]);
+      } else {
+        const x = (mid - rHole) / (rOut - rHole) * (K - 1);
+        const j = Math.min(Math.max(Math.floor(x), 0), K - 2), w = Math.min(Math.max(x - j, 0), 1);
+        const row = [];
+        if (1 - w > 0) row.push([1 + j, 1 - w]);
+        if (w > 0) row.push([2 + j, w]);
+        W.push(row);
+      }
+    }
+    return W;
+  }
+
+  // index of the ring containing ring-plane radius r (ellipse_nest: r_inner <= r < r_outer), -1 if outside all
+  function ringIndex(radii, r) {
+    const n = radii.length;
+    if (r >= radii[n - 1]) return -1;
+    let lo = 0, hi = n - 1;                      // first k with r < radii[k]
+    while (lo < hi) { const m = (lo + hi) >> 1; if (r < radii[m]) hi = m; else lo = m + 1; }
+    return lo;
+  }
+
+  function geomConsts(inc, phi) {
+    // exorings3.ellipse_nest calls sky_to_ring(Xs, Ys, 90 - i, phi)
+    return { c: Math.cos(phi * D2R), s: Math.sin(phi * D2R), si: Math.sin((90 - inc) * D2R) };
+  }
+  function ringRadius(g, Xs, Ys) {
+    const Xr = g.c * Xs + g.s * Ys, Yr = (g.s * Xs - g.c * Ys) / g.si;
+    return Math.sqrt(Xr * Xr + Yr * Yr);
+  }
+
+  // exorings3.ellipse_stellar: flux of the star at times t (star centre at (t - t0, y))
+  function flux(ts, P, rings, star, dstar) {
+    const g = geomConsts(P.i, P.phi), out = new Float64Array(ts.length);
+    const { radii, T } = rings;
+    for (let a = 0; a < ts.length; a++) {
+      const X = ts[a] - P.t0, Y = P.y;
+      let s = 0;
+      for (let p = 0; p < star.length; p++) {
+        const sp = star[p];
+        const k = ringIndex(radii, ringRadius(g, X + sp[1] * dstar, Y + sp[0] * dstar));
+        s += sp[2] * (k < 0 ? 1 : T[k]);
+      }
+      out[a] = s;
+    }
+    return out;
+  }
+
+  // exorings3.ellipse_linalg: stellar weight of every thin ring at every time (sparse rows)
+  function ringWeights(ts, P, radii, star, dstar) {
+    const g = geomConsts(P.i, P.phi), rows = [];
+    for (let a = 0; a < ts.length; a++) {
+      const X = ts[a] - P.t0, Y = P.y, row = new Map();
+      for (let p = 0; p < star.length; p++) {
+        const sp = star[p];
+        const k = ringIndex(radii, ringRadius(g, X + sp[1] * dstar, Y + sp[0] * dstar));
+        if (k >= 0) row.set(k, (row.get(k) || 0) + sp[2]);
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  // chi^2-best node values (0 <= x <= 1) for a fixed geometry, as lsq_linear(method="bvls") in the fits;
+  // here by projected coordinate descent on the normal equations (same optimum: the problem is convex)
+  function solveNodes(sets, P, mode, K, NF, star, dstar, x0) {
+    const W = nodeWeights(mode, K, P.r_hole, P.R_out, NF);
+    const radii = buildRings(mode, new Array(K).fill(1), P.r_hole, 1, P.R_out, NF).radii;
+    const nv = K + 1, G = Array.from({ length: nv }, () => new Float64Array(nv)), h = new Float64Array(nv);
+    for (const S of sets) {
+      const rows = ringWeights(S.t, P, radii, star, dstar);
+      for (let a = 0; a < rows.length; a++) {
+        const b = new Float64Array(nv); let wsum = 0;
+        for (const [k, w] of rows[a]) { wsum += w; for (const [j, ww] of W[k]) b[j] += w * ww; }
+        const base = 1 - wsum, sc = S.scale || 1, off = S.offset || 0;      // ASAS-SN: (m + b)/(1 + b)
+        const inv = 1 / (S.e[a] * S.e[a]);
+        const rhs = S.f[a] - (base * sc + off);
+        for (let i = 0; i < nv; i++) {
+          if (b[i] === 0) continue;
+          const bi = b[i] * sc;
+          h[i] += bi * rhs * inv;
+          for (let j = 0; j < nv; j++) if (b[j] !== 0) G[i][j] += bi * b[j] * sc * inv;
+        }
+      }
+    }
+    const x = Float64Array.from(x0);
+    for (let it = 0; it < 4000; it++) {
+      let maxd = 0;
+      for (let i = 0; i < nv; i++) {
+        if (G[i][i] <= 0) continue;                // node not sampled: keep its value
+        let gx = 0; for (let j = 0; j < nv; j++) gx += G[i][j] * x[j];
+        const xn = Math.min(1, Math.max(0, x[i] - (gx - h[i]) / G[i][i]));
+        maxd = Math.max(maxd, Math.abs(xn - x[i])); x[i] = xn;
+      }
+      if (maxd < 1e-9) break;
+    }
+    const sampled = Array.from({ length: nv }, (_, i) => G[i][i] > 0);
+    return { x: Array.from(x), sampled };
+  }
+
+  // exorings3.ring_grad_line radius along the track; closest approach in the ring plane
+  function tmin(P, lo = 58000, hi = 58500, step = 0.05) {
+    const g = geomConsts(P.i, P.phi); let best = Infinity, tb = lo;
+    for (let t = lo; t <= hi; t += step) { const r = ringRadius(g, t - P.t0, P.y); if (r < best) { best = r; tb = t; } }
+    return { t: tb, r: best };
+  }
+
+  return { makeStar, buildRings, nodeWeights, flux, ringWeights, solveNodes, tmin, geomConsts, ringRadius, ringIndex };
+})();
+if (typeof module !== "undefined") module.exports = Engine;
+
+const DATA = {"fit":{"t":[58002.38802,58010.35528,58014.34249,58022.34082,58027.85994,58038.34061,58038.42163,58042.31887,58046.30263,58054.28526,58058.94377,58061.59238,58063.2518,58067.26528,58074.239,58078.23907,58082.22435,58093.08088,58094.89115,58097.78303,58102.21566,58110.20149,58113.21515,58122.20527,58128.87352,58129.04967,58155.54818,58155.62218,58196.60556,58196.78172,58208.55872,58226.02733,58226.10134,58245.96143,58248.62166,58250.61377,58252.48955,58256.96017,58257.76595,58263.97777,58266.56903,58268.91091,58270.98704,58273.2447,58275.40855,58278.56414,58281.45634,58282.56734,58285.3747,58287.41375,58291.85911,58292.53115,58297.15757,58298.14841,58300.52698,58301.89461,58305.41739,58310.50704,58314.42958,58316.23638,58316.31038,58318.48886,58321.93628,58322.66616,58328.12069,58328.44735,58332.18841,58332.54417,58336.69602,58338.45065,58342.44844,58348.21013,58348.4398,58352.44106,58353.08578,58356.3106,58358.18507,58358.25908,58361.77393,58362.41765,58367.40414,58369.19732,58373.06528,58375.68685,58375.76086,58376.16237,58379.04918,58383.03473,58384.1688,58385.7629,58388.35683,58390.17485,58393.3578,58402.33146,58408.32697,58413.29443,58414.89112,58414.96515,58416.26552,58423.12134,58429.08328,58430.25009,58433.08213,58434.23559,58437.17234,58438.23365,58439.88295,58439.95695,58442.23274,58443.07616,58448.15195,58448.50047,58451.12103,58453.22369,58456.1382,58458.24666,58462.21852,58466.23468,58469.10306,58471.86359,58472.61768,58479.06706],"f":[1.02487,1.04963,0.99779,1.00667,1.00117,1.0088,1.05822,1.01867,0.99014,1.0004,1.00687,1.01248,1.01521,1.01066,1.01793,1.03571,0.96295,0.98214,0.98107,1.13151,1.05548,0.94676,1.06795,0.95976,0.96763,0.97283,0.0403,0.03779,0.02008,0.02399,0.01523,0.94033,0.62599,0.05242,0.21261,0.00993,0.02006,0.0494,0.0789,0.02806,0.03093,0.14963,0.08248,0.02473,0.02962,0.02235,0.18467,0.09742,0.36509,0.02986,0.22724,0.31604,0.11866,0.11323,0.42549,0.32041,0.71956,0.93713,0.88961,0.89353,0.92127,0.91178,0.87579,0.97786,0.99508,1.00642,0.98007,0.97972,0.99317,0.98268,0.9853,0.97185,1.0023,0.98416,0.99196,0.98884,1.00102,0.99905,0.9795,0.98081,0.98991,0.95148,0.97615,0.98589,0.99199,0.97288,0.97143,1.01316,1.00647,0.99043,0.97648,1.01765,0.98243,1.00184,0.96988,0.97064,0.99561,0.98938,1.03578,0.97904,1.00092,0.96576,0.9665,0.97955,0.99917,0.99764,0.96373,0.96086,0.95368,0.9506,0.97637,1.00629,0.99135,0.97824,1.02707,0.958,1.01924,1.00935,1.01859,1.06826,1.02634,1.00305],"e":[0.04416,0.04519,0.04304,0.04341,0.04317,0.04349,0.11212,0.0439,0.04272,0.04314,0.04341,0.10727,0.04375,0.04357,0.04388,0.04461,0.04163,0.04239,0.10395,0.04859,0.04544,0.04096,0.04595,0.04154,0.10252,0.10307,0.00427,0.004,0.00213,0.00254,0.00867,0.09963,0.06632,0.02652,0.01273,0.00862,0.02647,0.02651,0.00836,0.00862,0.00865,0.02688,0.02659,0.0086,0.02648,0.00859,0.02716,0.00949,0.02886,0.00863,0.02745,0.01585,0.00992,0.0267,0.01994,0.02847,0.03481,0.04053,0.039,0.09467,0.09761,0.03948,0.03839,0.04221,0.04087,0.04339,0.04231,0.0404,0.04058,0.04241,0.04251,0.0412,0.04322,0.04249,0.04085,0.04077,0.10606,0.10585,0.04081,0.04233,0.04271,0.0429,0.04213,0.10446,0.1051,0.04057,0.04194,0.04367,0.0423,0.04085,0.04216,0.04193,0.04239,0.0432,0.04189,0.0419,0.10549,0.10483,0.04463,0.04137,0.04216,0.04171,0.04067,0.04229,0.041,0.04309,0.10211,0.1018,0.04123,0.04013,0.04012,0.04339,0.04046,0.04222,0.04216,0.04142,0.04393,0.04352,0.04195,0.11318,0.04422,0.04325],"band":["ATLAS_o","ATLAS_o","ATLAS_o","ATLAS_o","ATLAS_o","ATLAS_o","Gaia_G","ATLAS_o","ATLAS_o","ATLAS_o","ATLAS_o","Gaia_G","ATLAS_o","ATLAS_o","ATLAS_o","ATLAS_o","ATLAS_o","ATLAS_o","Gaia_G","ATLAS_o","ATLAS_o","ATLAS_o","ATLAS_o","ATLAS_o","Gaia_G","Gaia_G","Gaia_G","Gaia_G","Gaia_G","Gaia_G","ATLAS_o","Gaia_G","Gaia_G","ZTF_r","ATLAS_o","ATLAS_o","ZTF_r","ZTF_r","Gaia_G","ATLAS_o","ATLAS_o","ZTF_r","ZTF_r","ATLAS_o","ZTF_r","ATLAS_o","ZTF_r","ATLAS_o","ZTF_r","ATLAS_o","ZTF_r","ATLAS_o","ATLAS_o","ZTF_r","ATLAS_o","ZTF_r","ZTF_r","ATLAS_o","ZTF_r","Gaia_G","Gaia_G","ATLAS_o","ZTF_r","ATLAS_o","ZTF_r","ATLAS_o","ATLAS_o","ZTF_r","ZTF_r","ATLAS_o","ATLAS_o","ZTF_r","ATLAS_o","ATLAS_o","ZTF_r","ZTF_r","Gaia_G","Gaia_G","ZTF_r","ATLAS_o","ATLAS_o","ZTF_r","ATLAS_o","Gaia_G","Gaia_G","ZTF_r","ATLAS_o","ATLAS_o","ZTF_r","ZTF_r","ATLAS_o","ZTF_r","ATLAS_o","ATLAS_o","ATLAS_o","ATLAS_o","Gaia_G","Gaia_G","ATLAS_o","ZTF_r","ZTF_r","ATLAS_o","ZTF_r","ATLAS_o","ZTF_r","ATLAS_o","Gaia_G","Gaia_G","ATLAS_o","ZTF_r","ZTF_r","ATLAS_o","ZTF_r","ATLAS_o","ZTF_r","ATLAS_o","ATLAS_o","ATLAS_o","ZTF_r","Gaia_G","ATLAS_o","ATLAS_o"],"ta":[58223.42273,58224.4171,58224.41832,58224.41954,58234.39598,58234.3972,58234.39842],"fa":[0.47982,0.29637,0.29096,0.30228,0.30252,0.2857,0.36008],"ea":[0.03771,0.03252,0.03326,0.0332,0.04611,0.04406,0.046],"b_dil":0.23584,"gaia_pair":[31,32]},"disp":{"ATLAS_c":{"t":[58072.2767,58076.2762,58104.209,58256.6075,58280.5695,58284.5629,58308.535,58312.5077,58344.4641,58376.3881,58396.3587],"f":[1.0524,0.9641,1.0526,0.0107,0.025,0.0568,0.8039,0.9528,0.9918,1.005,0.9937]},"ATLAS_o":{"t":[58054.2853,58056.2747,58060.2783,58062.2471,58064.2565,58066.2653,58068.2652,58074.239,58078.2391,58082.2244,58091.2229,58092.2153,58094.2263,58096.2333,58098.2284,58100.2143,58102.2157,58110.2015,58112.2114,58114.2189,58122.2053,58208.5587,58248.6217,58250.6138,58262.5837,58264.5752,58266.569,58270.5958,58272.5867,58274.5649,58278.5641,58282.5673,58286.5535,58288.5608,58290.5402,58292.5242,58294.5359,58296.5637,58298.4939,58300.527,58310.507,58318.4889,58320.4893,58322.4782,58324.4868,58328.4474,58330.4725,58334.4763,58338.4506,58342.4484,58348.4398,58352.4411,58360.4313,58362.4116,58364.41,58366.4006,58368.4077,58372.4004,58374.3951,58378.3796,58380.3884,58382.3701,58384.3639,58386.3582,58390.3555,58392.3626,58394.353],"f":[0.9999,1.042,0.9893,1.01,1.0193,1.0093,1.0111,1.0179,1.0356,0.963,0.9523,0.9933,0.9887,1.2687,1.0096,1.0212,1.056,0.9471,1.081,1.025,0.9554,0.0151,0.2126,0.0062,0.0284,0.0263,0.0318,0.1486,0.0168,0.0276,0.0225,0.0975,0.0344,0.0253,0.232,0.4823,0.1593,0.073,0.2528,0.4213,0.9371,0.9122,0.8955,1.0054,0.9143,1.0071,0.9771,0.9876,0.9831,0.9856,1.0038,0.9844,1.0012,0.9979,0.9416,0.9738,1.007,0.9694,0.9899,0.9657,0.9966,1.0195,0.969,0.9597,1.0053,0.9615,1.0082]},"ZTF_g":{"t":[58207.493,58210.5161,58230.49,58236.451,58242.4952,58244.449,58247.4915,58255.4359,58258.4718,58269.4473,58272.4081,58274.4362,58275.4476,58278.4071,58287.4096,58290.4324,58293.4331,58296.4627,58299.4809,58302.4295,58305.4501,58311.3691,58314.3766,58320.4145,58323.4288,58329.4254,58332.2435,58333.3931,58336.2991,58338.3736,58344.3774,58350.309,58351.3103,58363.1987,58366.2701,58369.2834,58375.2484,58378.3126,58379.2058,58381.2358,58382.2322,58383.2647,58387.2237,58390.1661,58399.107],"f":[0.0108,0.0129,0.0468,0.0999,0.0587,0.0418,0.0272,0.0242,0.0314,0.1443,0.019,0.0214,0.0194,0.0177,0.0193,0.0665,0.4512,0.0237,0.2905,0.5224,0.545,0.8249,0.9281,0.8272,0.8002,0.9603,0.9497,0.9804,0.989,0.9736,1.0028,1.012,0.9845,0.9541,0.9462,0.9436,0.9471,0.9532,1.0309,0.9863,1.0139,0.9665,0.9968,1.0074,1.0046]},"ZTF_r":{"t":[58244.4724,58247.4504,58252.4896,58255.4728,58258.4476,58268.4185,58269.4033,58270.4173,58271.4144,58275.4086,58281.4563,58285.3747,58290.3886,58293.3297,58296.3236,58298.4365,58299.3971,58301.4197,58302.3695,58305.4174,58314.4296,58320.3987,58323.4738,58326.3633,58328.3826,58329.3542,58330.3993,58332.356,58333.3771,58334.4206,58335.3694,58336.3712,58338.3475,58348.2101,58351.2188,58352.316,58353.3115,58354.2913,58355.3099,58356.315,58357.3069,58360.2806,58363.2672,58369.1973,58375.1968,58377.1279,58384.1688,58385.2534,58386.2724,58390.1748],"f":[0.0718,0.0435,0.0201,0.0444,0.062,0.1307,0.19,0.0986,0.0742,0.0296,0.1847,0.3651,0.1805,0.6076,0.0709,0.2476,0.4325,0.2747,0.6498,0.7193,0.8896,0.8758,0.8758,0.9718,1.0074,0.9863,0.9854,0.9621,0.9826,1.0009,0.9845,0.9972,0.9982,0.9718,0.9881,1.0028,0.9854,0.9936,0.955,1.0139,0.9781,0.9881,0.9745,0.9515,0.9701,0.9763,1.0065,1.0074,0.9745,1.0176]}},"gaia":{"t":[58038.4216,58061.5924,58094.8911,58128.8735,58129.0497,58155.5482,58155.6222,58196.6056,58196.7817,58226.0273,58226.1013,58257.7659,58316.2364,58316.3104,58358.1851,58358.2591,58375.6869,58375.7609,58414.8911,58414.9652,58439.8829,58439.957,58471.8636],"f":[1.0582,1.0125,0.9811,0.9676,0.9728,0.0403,0.0378,0.0201,0.024,0.9403,0.626,0.0789,0.8935,0.9213,1.001,0.999,0.9859,0.992,0.9956,0.9894,0.9637,0.9609,1.0683],"e":[0.1121,0.1073,0.1039,0.1025,0.1031,0.0043,0.004,0.0021,0.0025,0.0996,0.0663,0.0084,0.0947,0.0976,0.1061,0.1059,0.1045,0.1051,0.1055,0.1048,0.1021,0.1018,0.1132]},"presets":[{"label":"Best fit: small hole + 32-node disc","desc":"Central hole crossed MJD 58225.0-58226.1; red chi2_nu 1.61.","mode":"linear","y":0.807867000607315,"t0":58225.95000641943,"i":52.38524940301739,"phi":142.0926157729657,"R_out":123.42512706267124,"r_hole":1.259263824604216,"T_hole":0.9410179215154363,"nodes":[0.0,0.791,0.1169,0.1779,1.0,0.0178,0.0,0.2399,0.0,0.021,0.0535,0.2813,0.0279,0.0288,0.1725,0.0218,0.0308,0.0235,0.0657,0.2823,0.0,0.4396,0.0,0.1134,0.4226,0.2263,1.0,0.966,0.8719,0.9062,0.9128,0.8769],"vfac":10.962974968375722},{"label":"Small hole + 6-node disc","desc":"Same hole, smoother disc: misses the egress structure.","mode":"linear","y":0.8060607349675686,"t0":58225.94759442681,"i":52.79128407333076,"phi":138.9210456973725,"R_out":115.35140915509896,"r_hole":1.2458270603059332,"T_hole":0.9395725986623853,"nodes":[0.1777,0.0339,0.0202,0.0637,0.048,1.0],"vfac":10.828637615463233},{"label":"Wide half-opaque gap + 6-node disc","desc":"Free global search with ASAS-SN: the gap goes half-opaque, Gaia pair missed.","mode":"linear","y":37.99144642177494,"t0":58219.044687095084,"i":24.848637184185655,"phi":85.74610078674453,"R_out":107.73053762370151,"r_hole":39.87217016625189,"T_hole":0.2459367484357486,"nodes":[0.0,0.0595,0.0306,0.046,0.1693,1.0],"vfac":7.560608813829958},{"label":"32 annuli, grazing track (earlier fit)","desc":"Star skims the outer band 79 d from the centre; no hole.","mode":"step","y":78.8492181728485,"t0":58230.8878871871,"i":10.27115213106752,"phi":125.85037713398903,"R_out":121.3931199798055,"r_hole":79.28270925577512,"T_hole":0.0,"nodes":[0.7865,0.1826,0.0129,0.0762,0.6927,0.0205,0.0309,0.1157,0.0247,0.0296,0.0223,0.1938,0.0974,0.3651,0.0299,1.0,0.2272,0.7651,1.0,0.118,0.4324,0.3204,0.039,0.7196,1.0,1.0,0.9371,1.0,0.8896,0.907,0.9118,1.0],"vfac":1.363828289936664},{"label":"Uniform disc with a hole","desc":"One transmission everywhere: the simplest disc.","mode":"linear","y":0.807867000607315,"t0":58225.95000641943,"i":52.38524940301739,"phi":142.0926157729657,"R_out":123.42512706267124,"r_hole":1.259263824604216,"T_hole":0.94,"nodes":[0.04,0.04,0.04,0.04],"vfac":2.0},{"label":"Two opaque rings","desc":"Rings with a clear gap, like a Saturn analogue.","mode":"step","y":0.807867000607315,"t0":58225.95000641943,"i":52.38524940301739,"phi":142.0926157729657,"R_out":123.42512706267124,"r_hole":1.259263824604216,"T_hole":1.0,"nodes":[1,0.03,0.03,1,1,0.02,0.02,0.02],"vfac":2.0}],"meta":{"dmax_vw":0.3211075005841474,"vmin_kms":42.63,"u":0.5,"nstar":15,"nf":256,"tmin_window":[58219.5,58232.8],"au_per_day_vmin":0.02462088519552705,"w2":{"t":58257.68,"half":3.175}}};
+</script>
+<script>
+"use strict";
+const M = DATA.meta, F = DATA.fit, NF = M.nf;
+const PAR = [
+  {k:"y", label:"Impact parameter y [d]", min:0, max:100, step:0.01, log:false},
+  {k:"t0", label:"Disc centre t0 [MJD]", min:58150, max:58300, step:0.01},
+  {k:"i", label:"Inclination i [deg]", min:1, max:89, step:0.1},
+  {k:"phi", label:"Sky angle \u03c6 [deg]", min:0, max:180, step:0.1},
+  {k:"R_out", label:"Outer radius R_out [d]", min:10, max:250, step:0.1},
+  {k:"vfac", label:"Speed v / v_min", min:1, max:30, step:0.01, log:true},
+  {k:"u", label:"Limb darkening u", min:0, max:1, step:0.01},
+];
+const HOLE = [
+  {k:"r_hole", label:"Hole radius [d]", min:0.02, max:60, step:0.01, log:true},
+  {k:"T_hole", label:"Hole transmission", min:0, max:1, step:0.01},
+];
+let S = {};                 // current model state
+let star = null, starU = null;
+let hoverT = null, optRunning = false;
+
+function slider(host, p){
+  const d = document.createElement("div"); d.className = "ctl";
+  d.innerHTML = `<label>${p.label}</label><output id="o_${p.k}"></output><input type="range" id="s_${p.k}">`;
+  host.appendChild(d);
+  const s = d.querySelector("input");
+  if (p.log){ s.min = Math.log10(p.min); s.max = Math.log10(p.max); s.step = 0.001; }
+  else { s.min = p.min; s.max = p.max; s.step = p.step; }
+  s.addEventListener("input", () => { S[p.k] = p.log ? Math.pow(10, +s.value) : +s.value; syncOut(p); update(); });
+}
+function syncOut(p){
+  const v = S[p.k], o = document.getElementById("o_" + p.k), s = document.getElementById("s_" + p.k);
+  o.textContent = (p.k === "t0") ? v.toFixed(2) : (Math.abs(v) < 10 ? v.toFixed(3) : v.toFixed(1));
+  s.value = p.log ? Math.log10(v) : v;
+}
+function syncAll(){
+  for (const p of PAR.concat(HOLE)) syncOut(p);
+  document.getElementById("mode").value = S.mode;
+  document.getElementById("K").value = S.nodes.length;
+  document.getElementById("Kout").textContent = S.nodes.length;
+}
+function loadPreset(j){
+  const p = DATA.presets[j];
+  S = {y:p.y, t0:p.t0, i:p.i, phi:p.phi, R_out:p.R_out, r_hole:p.r_hole, T_hole:p.T_hole, nodes:p.nodes.slice(), vfac:p.vfac, mode:p.mode, u:M.u};
+  document.getElementById("pdesc").textContent = p.desc;
+  syncAll(); update();
+}
+function resampleNodes(K){
+  const old = S.nodes, n = old.length, out = [];
+  for (let k = 0; k < K; k++){
+    const x = (K === 1) ? 0 : k / (K - 1) * (n - 1);
+    const j = Math.min(Math.floor(x), n - 1), w = x - j;
+    out.push(j + 1 < n ? old[j] * (1 - w) + old[j + 1] * w : old[n - 1]);
+  }
+  S.nodes = out;
+}
+function getStar(){ if (!star || starU !== S.u){ star = Engine.makeStar(M.nstar, S.u); starU = S.u; } return star; }
+function dstar(){ return M.dmax_vw / S.vfac; }
+function rings(){ return Engine.buildRings(S.mode, S.nodes, S.r_hole, S.T_hole, S.R_out, NF); }
+
+// ---------- statistics ----------
+function evaluate(state){
+  const st = state || S, R = Engine.buildRings(st.mode, st.nodes, st.r_hole, st.T_hole, st.R_out, NF);
+  const ds = M.dmax_vw / st.vfac, sr = Engine.makeStar(M.nstar, st.u);
+  const m = Engine.flux(F.t, st, R, sr, ds), ma = Engine.flux(F.ta, st, R, sr, ds);
+  let c = 0, ca = 0;
+  for (let a = 0; a < F.t.length; a++){ const r = (F.f[a] - m[a]) / F.e[a]; c += r * r; }
+  for (let a = 0; a < F.ta.length; a++){ const v = (ma[a] + F.b_dil) / (1 + F.b_dil), r = (F.fa[a] - v) / F.ea[a]; ca += r * r; }
+  return {chi2:c, chi2a:ca, m, ma};
+}
+function sampledRadii(){
+  const g = Engine.geomConsts(S.i, S.phi), r = [];
+  for (const t of F.t) r.push(Engine.ringRadius(g, t - S.t0, S.y));
+  if (document.getElementById("useA").checked) for (const t of F.ta) r.push(Engine.ringRadius(g, t - S.t0, S.y));
+  return r;
+}
+
+// ---------- drawing ----------
+const sky = document.getElementById("sky"), sctx = sky.getContext("2d");
+const XL = [58100, 58350];
+function drawSky(){
+  const W = sky.width, H = sky.height, img = sctx.createImageData(W, H);
+  const pxd = W / (XL[1] - XL[0]), yhalf = H / 2 / pxd;
+  const g = Engine.geomConsts(S.i, S.phi), R = rings();
+  const bg = [244,241,234], rc = [158,27,27];
+  for (let py = 0; py < H; py++){
+    const Ys = yhalf - (py + 0.5) / pxd;
+    for (let px = 0; px < W; px++){
+      const Xs = XL[0] + (px + 0.5) / pxd - S.t0;
+      const k = Engine.ringIndex(R.radii, Engine.ringRadius(g, Xs, Ys));
+      const tau = k < 0 ? 0 : 1 - R.T[k], o = 4 * (py * W + px);
+      img.data[o] = bg[0] + (rc[0] - bg[0]) * tau; img.data[o+1] = bg[1] + (rc[1] - bg[1]) * tau;
+      img.data[o+2] = bg[2] + (rc[2] - bg[2]) * tau; img.data[o+3] = 255;
+    }
+  }
+  sctx.putImageData(img, 0, 0);
+  const X = t => (t - XL[0]) * pxd, Y = y => H / 2 - y * pxd;
+  // W2 visit
+  if (document.getElementById("showW").checked){
+    sctx.fillStyle = "rgba(106,61,154,0.16)"; sctx.fillRect(X(M.w2.t - M.w2.half), 0, 2 * M.w2.half * pxd, H);
+    sctx.strokeStyle = "#6a3d9a"; sctx.setLineDash([8,6]); sctx.lineWidth = 2; sctx.beginPath(); sctx.moveTo(X(M.w2.t),0); sctx.lineTo(X(M.w2.t),H); sctx.stroke(); sctx.setLineDash([]);
+  }
+  // star path (width = stellar diameter, at least 2 px)
+  const ds = dstar();
+  sctx.fillStyle = "rgba(230,120,0,0.9)"; const hw = Math.max(ds * pxd, 2);
+  sctx.fillRect(0, Y(S.y) - hw / 2, W, hw);
+  // disc centre and closest approach
+  const tm = Engine.tmin(S);
+  sctx.strokeStyle = "#333"; sctx.lineWidth = 2; sctx.beginPath(); sctx.moveTo(X(S.t0) - 8, Y(0)); sctx.lineTo(X(S.t0) + 8, Y(0)); sctx.moveTo(X(S.t0), Y(0) - 8); sctx.lineTo(X(S.t0), Y(0) + 8); sctx.stroke();
+  sctx.fillStyle = "#fff"; sctx.strokeStyle = "#c0392b"; sctx.lineWidth = 2.5; sctx.beginPath(); sctx.arc(X(tm.t), Y(S.y), 7, 0, 2 * Math.PI); sctx.fill(); sctx.stroke();
+  if (hoverT !== null){ sctx.fillStyle = "gold"; sctx.strokeStyle = "#000"; sctx.lineWidth = 2; sctx.beginPath(); sctx.arc(X(hoverT), Y(S.y), 9, 0, 2 * Math.PI); sctx.fill(); sctx.stroke(); }
+  // axes labels
+  sctx.fillStyle = "#17202e"; sctx.font = "17px IBM Plex Sans, sans-serif";
+  for (let t = 58100; t <= 58350; t += 50){ sctx.fillText(String(t), X(t) + 4, H - 8); sctx.fillRect(X(t), H - 34, 1.5, 34); }
+  sctx.fillText(`\u00b1${yhalf.toFixed(0)} d vertical`, 8, 22);
+  sctx.fillText("\u25cb closest approach   + disc centre", W - 330, 22);
+}
+
+const prof = document.getElementById("prof"), pctx = prof.getContext("2d");
+let profGeom = null, dragging = null;
+function drawProfile(){
+  const W = prof.width, H = prof.height, pad = {l:56, r:16, t:12, b:36};
+  const rmax = S.R_out * 1.04, X = r => pad.l + r / rmax * (W - pad.l - pad.r), Y = T => pad.t + (1 - T) * (H - pad.t - pad.b);
+  profGeom = {X, Y, pad, W, H, rmax};
+  pctx.clearRect(0, 0, W, H);
+  // unsampled radii (grey) and sampled ticks
+  const rs = sampledRadii(), K = S.nodes.length, R = rings();
+  const step = (S.R_out - S.r_hole) / Math.max(K - (S.mode === "step" ? 0 : 1), 1);
+  pctx.fillStyle = "#e9ecf1";
+  for (let px = pad.l; px < W - pad.r; px += 2){
+    const r = (px - pad.l) / (W - pad.l - pad.r) * rmax;
+    let near = false; for (const q of rs) if (Math.abs(q - r) <= step / 2 || (r <= S.r_hole && q <= S.r_hole)) { near = true; break; }
+    if (!near && r <= S.R_out) pctx.fillRect(px, pad.t, 2, H - pad.t - pad.b);
+  }
+  pctx.strokeStyle = "#1f7a3a"; pctx.lineWidth = 2;
+  for (const q of rs) if (q <= rmax){ pctx.beginPath(); pctx.moveTo(X(q), H - pad.b); pctx.lineTo(X(q), H - pad.b - 10); pctx.stroke(); }
+  // axes
+  pctx.strokeStyle = "#9aa3b2"; pctx.lineWidth = 1.5; pctx.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
+  pctx.fillStyle = "#17202e"; pctx.font = "16px IBM Plex Sans, sans-serif";
+  for (const T of [0, 0.5, 1]) pctx.fillText(T.toFixed(1), 14, Y(T) + 6);
+  const tick = rmax > 120 ? 25 : (rmax > 50 ? 10 : 5);
+  for (let r = 0; r <= rmax; r += tick) pctx.fillText(String(r), X(r) - 10, H - 10);
+  pctx.textAlign = "right"; pctx.fillText("ring-plane radius [days of motion] →", W - pad.r - 8, pad.t + 20); pctx.textAlign = "left";
+  // thin-ring profile
+  pctx.strokeStyle = "#9e1b1b"; pctx.lineWidth = 2.5; pctx.beginPath();
+  pctx.moveTo(X(0), Y(R.T[0])); pctx.lineTo(X(R.radii[0]), Y(R.T[0]));
+  for (let k = 1; k < R.radii.length; k++){ pctx.lineTo(X(R.radii[k-1]), Y(R.T[k])); pctx.lineTo(X(R.radii[k]), Y(R.T[k])); }
+  pctx.lineTo(X(R.radii[R.radii.length - 1]), Y(1)); pctx.lineTo(X(rmax), Y(1)); pctx.stroke();
+  // node handles
+  const pts = nodePositions();
+  pctx.fillStyle = "#fff"; pctx.strokeStyle = "#b0500a"; pctx.lineWidth = 2.5;
+  for (const p of pts){ pctx.beginPath(); pctx.arc(X(p.r), Y(p.T), p.hole ? 9 : 7, 0, 2 * Math.PI); pctx.fill(); pctx.stroke(); }
+}
+function nodePositions(){
+  const K = S.nodes.length, pts = [{r: S.r_hole / 2, T: S.T_hole, hole: true, j: -1}];
+  for (let k = 0; k < K; k++){
+    let r;
+    if (S.mode === "step") r = S.r_hole + (S.R_out - S.r_hole) * (k + 0.5) / K;
+    else r = K === 1 ? (S.r_hole + S.R_out) / 2 : S.r_hole + (S.R_out - S.r_hole) * k / (K - 1);
+    pts.push({r, T: S.nodes[k], hole: false, j: k});
+  }
+  return pts;
+}
+function profEvent(ev){
+  const b = prof.getBoundingClientRect(), sx = prof.width / b.width, sy = prof.height / b.height;
+  return {x: (ev.clientX - b.left) * sx, y: (ev.clientY - b.top) * sy};
+}
+prof.addEventListener("pointerdown", ev => {
+  const p = profEvent(ev), G = profGeom; let best = null, bd = 1e9;
+  for (const q of nodePositions()){ const d = Math.abs(G.X(q.r) - p.x); if (d < bd){ bd = d; best = q; } }
+  if (best && bd < 40){ dragging = best; prof.setPointerCapture(ev.pointerId); moveNode(p); }
+});
+prof.addEventListener("pointermove", ev => { if (dragging) moveNode(profEvent(ev)); });
+prof.addEventListener("pointerup", () => { dragging = null; });
+function moveNode(p){
+  const G = profGeom, T = Math.min(1, Math.max(0, 1 - (p.y - G.pad.t) / (G.H - G.pad.t - G.pad.b)));
+  if (dragging.hole){ S.T_hole = T; syncOut(HOLE[1]); } else S.nodes[dragging.j] = T;
+  update();
+}
+
+// ---------- light curve (Plotly) ----------
+const BCOL = {ATLAS_o:"#e0201b", ZTF_g:"#1f3fd6", ZTF_r:"#f0a000", ATLAS_c:"#2c9a38"};
+const BSYM = {ATLAS_o:"square", ZTF_g:"diamond", ZTF_r:"diamond", ATLAS_c:"square"};
+const TG = Array.from({length: 4000}, (_, i) => XL[0] + (XL[1] - XL[0]) * i / 3999);
+let lcReady = false;
+function lcTraces(ev, mg){
+  const tr = [], showN = document.getElementById("showN").checked, showF = document.getElementById("showF").checked;
+  if (showN) for (const b of Object.keys(DATA.disp)) tr.push({x: DATA.disp[b].t, y: DATA.disp[b].f, mode:"markers", name: b.replace("_"," ") + " (nightly)",
+      marker:{color: BCOL[b], symbol: BSYM[b], size: 6, opacity: 0.55}, xaxis:"x", yaxis:"y", hoverinfo:"x+y+name"});
+  if (showF){
+    const red = F.band.map((b, a) => b !== "Gaia_G" ? a : -1).filter(a => a >= 0);
+    tr.push({x: red.map(a => F.t[a]), y: red.map(a => F.f[a]), error_y:{type:"data", array: red.map(a => F.e[a]), thickness:1, width:0, color:"#555"},
+      mode:"markers", name:"ZTF r + ATLAS o, 5-d bins (fitted)", marker:{color:"#222", size:6, symbol:"circle-open", line:{width:1.5}}, xaxis:"x", yaxis:"y"});
+  }
+  tr.push({x: DATA.gaia.t, y: DATA.gaia.f, error_y:{type:"data", array: DATA.gaia.e, thickness:1, width:0, color:"#2e8b57"}, mode:"markers", name:"Gaia G (fitted)",
+    marker:{color:"seagreen", symbol:"star", size:12, line:{color:"#000", width:1}}, xaxis:"x", yaxis:"y"});
+  if (document.getElementById("useA").checked)
+    tr.push({x: F.ta, y: F.fa.map(v => v * (1 + F.b_dil) - F.b_dil), mode:"markers", name:"ASAS-SN g, blend-corrected (fitted)", marker:{color:"#666", symbol:"circle-open", size:8, line:{width:1.5}}, xaxis:"x", yaxis:"y"});
+  tr.push({x: TG, y: Array.from(mg), mode:"lines", name:"model", line:{color:"#1f7a3a", width:2.2}, xaxis:"x", yaxis:"y", hoverinfo:"x+y"});
+  // residuals of the fitted points
+  tr.push({x: F.t, y: F.f.map((v, a) => v - ev.m[a]), mode:"markers", name:"residual", showlegend:false,
+    marker:{color: F.band.map(b => b === "Gaia_G" ? "seagreen" : "#222"), size: F.band.map(b => b === "Gaia_G" ? 10 : 5), symbol: F.band.map(b => b === "Gaia_G" ? "star" : "circle")}, xaxis:"x", yaxis:"y2"});
+  return tr;
+}
+function lcLayout(){
+  const shapes = [];
+  if (document.getElementById("showW").checked){
+    for (const yref of ["y", "y2"]){
+      shapes.push({type:"rect", xref:"x", yref: yref + " domain", x0: M.w2.t - M.w2.half, x1: M.w2.t + M.w2.half, y0:0, y1:1, fillcolor:"rgba(106,61,154,0.15)", line:{width:0}});
+      shapes.push({type:"line", xref:"x", yref: yref + " domain", x0: M.w2.t, x1: M.w2.t, y0:0, y1:1, line:{color:"#6a3d9a", width:1.5, dash:"dash"}});
+    }
+  }
+  return {margin:{l:60, r:10, t:10, b:45}, hovermode:"closest", font:{family:"IBM Plex Sans, sans-serif", size:12},
+    xaxis:{range: XL, title:"MJD", anchor:"y2"}, yaxis:{domain:[0.33, 1], range:[-0.1, 1.15], title:"normalised flux"},
+    yaxis2:{domain:[0, 0.27], range:[-0.45, 0.45], title:"data \u2212 model", zeroline:true}, legend:{orientation:"h", y:1.12, font:{size:11}},
+    shapes, uirevision:"keep"};
+}
+function drawLC(ev){
+  if (typeof Plotly === "undefined"){ document.getElementById("lc").innerHTML = "<p class='note'>The light-curve plot needs plotly.js from cdn.jsdelivr.net, which did not load.</p>"; return; }
+  const R = rings(), mg = Engine.flux(TG, S, R, getStar(), dstar());
+  const tr = lcTraces(ev, mg), lay = lcLayout();
+  if (!lcReady){
+    Plotly.newPlot("lc", tr, lay, {responsive:true, displaylogo:false});
+    const el = document.getElementById("lc");
+    el.on("plotly_hover", e => { hoverT = e.points[0].x; drawSky(); });
+    el.on("plotly_unhover", () => { hoverT = null; drawSky(); });
+    lcReady = true;
+  } else Plotly.react("lc", tr, lay);
+}
+
+// ---------- readouts ----------
+function drawStats(ev){
+  const n = F.t.length, K = S.nodes.length, k = 7 + K + 1, useA = document.getElementById("useA").checked;
+  document.getElementById("chi2").textContent = `${ev.chi2.toFixed(1)}   (\u03c7\u00b2\u03bd ${ (ev.chi2 / (n - k)).toFixed(2)})`;
+  const tm = Engine.tmin(S), auday = M.au_per_day_vmin * S.vfac, g = F.gaia_pair;
+  const rows = [
+    ["BIC (k = " + k + ", n = " + n + ")", (ev.chi2 + k * Math.log(n)).toFixed(1)],
+    ["ASAS-SN g \u03c7\u00b2 (" + F.ta.length + " pts" + (useA ? "" : ", not used") + ")", ev.chi2a.toFixed(1)],
+    ["Gaia pair MJD 58226.03 / .10 (data " + F.f[g[0]].toFixed(2) + ", " + F.f[g[1]].toFixed(2) + ")", ev.m[g[0]].toFixed(2) + ", " + ev.m[g[1]].toFixed(2)],
+    ["closest approach", "MJD " + tm.t.toFixed(2)],
+    ["speed", (M.vmin_kms * S.vfac).toFixed(0) + " km/s"],
+    ["star crosses its diameter in", (dstar() * 24).toFixed(2) + " h"],
+    ["disc outer radius", (S.R_out * auday).toFixed(2) + " au"],
+    ["hole radius", (S.r_hole * auday).toFixed(3) + " au"],
+  ];
+  document.getElementById("stats").innerHTML = rows.map(r => `<span>${r[0]}</span><span>${r[1]}</span>`).join("");
+  document.getElementById("wwarn").textContent = (tm.t < M.tmin_window[0] || tm.t > M.tmin_window[1])
+    ? "Closest approach lies outside MJD 58219.5\u201358232.8, where the ingress and egress brackets put it for a symmetric disc." : "";
+}
+
+let pending = false;
+function update(){
+  if (pending) return; pending = true;
+  requestAnimationFrame(() => {
+    pending = false;
+    const ev = evaluate();
+    drawStats(ev); drawSky(); drawProfile(); drawLC(ev);
+  });
+}
+
+// ---------- fitting ----------
+function fitSets(){
+  const sets = [{t: F.t, f: F.f, e: F.e}];
+  if (document.getElementById("useA").checked) sets.push({t: F.ta, f: F.fa, e: F.ea, scale: 1 / (1 + F.b_dil), offset: F.b_dil / (1 + F.b_dil)});
+  return sets;
+}
+function solveT(state){
+  const st = state || S, sr = Engine.makeStar(M.nstar, st.u);
+  return Engine.solveNodes(fitSets(), st, st.mode, st.nodes.length, NF, sr, M.dmax_vw / st.vfac, [st.T_hole].concat(st.nodes));
+}
+document.getElementById("solve").onclick = () => { const s = solveT(); S.T_hole = s.x[0]; S.nodes = s.x.slice(1); syncAll(); update(); };
+
+function objective(q){
+  // q = [y, t0, i, phi, R_out, log10 r_hole, log10 vfac]
+  const st = {y: Math.abs(q[0]), t0: q[1], i: q[2], phi: q[3], R_out: q[4], r_hole: Math.pow(10, q[5]), vfac: Math.pow(10, q[6]), u: S.u, mode: S.mode, nodes: S.nodes.slice(), T_hole: S.T_hole};
+  if (st.i < 1 || st.i > 89 || st.phi < 0 || st.phi > 180 || st.R_out <= st.r_hole || st.R_out > 400 || st.vfac < 1 || st.vfac > 100) return {f: 1e12};
+  if (document.getElementById("win").checked){ const tm = Engine.tmin(st); if (tm.t < M.tmin_window[0] || tm.t > M.tmin_window[1]) return {f: 1e12}; }
+  const s = solveT(st); st.T_hole = s.x[0]; st.nodes = s.x.slice(1);
+  const ev = evaluate(st);
+  let f = ev.chi2 + (document.getElementById("useA").checked ? ev.chi2a : 0);
+  if (document.getElementById("pen").checked){ const g = F.gaia_pair; f += 1e3 * (Math.max(0, 0.85 - ev.m[g[0]]) + Math.max(0, ev.m[g[1]] - 0.72)); }
+  return {f, st};
+}
+function* nelderMead(x0, steps, maxIt){
+  const n = x0.length; let P = [x0.slice()];
+  for (let i = 0; i < n; i++){ const p = x0.slice(); p[i] += steps[i]; P.push(p); }
+  let V = P.map(p => objective(p));
+  for (let it = 0; it < maxIt; it++){
+    const idx = V.map((v, i) => i).sort((a, b) => V[a].f - V[b].f); P = idx.map(i => P[i]); V = idx.map(i => V[i]);
+    yield {best: V[0], it};
+    const c = new Array(n).fill(0); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) c[j] += P[i][j] / n;
+    const xr = c.map((v, j) => v + (v - P[n][j])), fr = objective(xr);
+    if (fr.f < V[0].f){ const xe = c.map((v, j) => v + 2 * (v - P[n][j])), fe = objective(xe); if (fe.f < fr.f){ P[n] = xe; V[n] = fe; } else { P[n] = xr; V[n] = fr; } }
+    else if (fr.f < V[n - 1].f){ P[n] = xr; V[n] = fr; }
+    else {
+      const xc = c.map((v, j) => v + 0.5 * (P[n][j] - v)), fc = objective(xc);
+      if (fc.f < V[n].f){ P[n] = xc; V[n] = fc; }
+      else for (let i = 1; i <= n; i++){ P[i] = P[i].map((v, j) => P[0][j] + 0.5 * (v - P[0][j])); V[i] = objective(P[i]); }
+    }
+  }
+  yield {best: V[0], it: maxIt, done: true};
+}
+document.getElementById("opt").onclick = () => {
+  const btn = document.getElementById("opt"), stat = document.getElementById("optstat");
+  if (optRunning){ optRunning = false; return; }
+  optRunning = true; btn.textContent = "Stop";
+  const x0 = [S.y, S.t0, S.i, S.phi, S.R_out, Math.log10(S.r_hole), Math.log10(S.vfac)];
+  if (objective(x0).f >= 1e12){ stat.textContent = "The starting geometry breaks a constraint (closest-approach window?): adjust it first."; optRunning = false; btn.textContent = "Optimise all"; return; }
+  const gen = nelderMead(x0, [0.5, 1.0, 5, 8, 6, 0.08, 0.1], 400);
+  const t0 = performance.now();
+  function step(){
+    if (!optRunning){ btn.textContent = "Optimise all"; return; }
+    let r; const tStart = performance.now();
+    do { r = gen.next().value; } while (!r.done && performance.now() - tStart < 120);
+    if (r.best.st){ Object.assign(S, r.best.st); syncAll(); update(); }
+    stat.textContent = `iteration ${r.it}: objective ${r.best.f.toFixed(1)}  (${((performance.now() - t0) / 1000).toFixed(0)} s)` + (r.done ? " \u2013 done (press again to continue)" : "");
+    if (r.done){ optRunning = false; btn.textContent = "Optimise all"; return; }
+    setTimeout(step, 0);
+  }
+  step();
+};
+
+// ---------- wiring ----------
+const geo = document.getElementById("geo"); for (const p of PAR) slider(geo, p);
+const hole = document.getElementById("hole"); for (const p of HOLE) slider(hole, p);
+const sel = document.getElementById("preset");
+DATA.presets.forEach((p, j) => { const o = document.createElement("option"); o.value = j; o.textContent = p.label; sel.appendChild(o); });
+sel.onchange = () => loadPreset(+sel.value);
+document.getElementById("reset").onclick = () => loadPreset(+sel.value);
+document.getElementById("mode").onchange = e => { S.mode = e.target.value; update(); };
+document.getElementById("K").oninput = e => { resampleNodes(+e.target.value); document.getElementById("Kout").textContent = S.nodes.length; update(); };
+document.getElementById("flat").onclick = () => { const v = Math.min(1, Math.max(0, +document.getElementById("flatv").value)); S.nodes = S.nodes.map(() => v); update(); };
+document.getElementById("invert").onclick = () => { S.nodes = S.nodes.map(v => 1 - v); update(); };
+for (const id of ["useA", "showN", "showF", "showW"]) document.getElementById(id).onchange = update;
+document.getElementById("bdil").textContent = F.b_dil.toFixed(3);
+loadPreset(0);
+</script>
+</body>
+</html>
