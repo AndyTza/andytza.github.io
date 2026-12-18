@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ZTF18aboksfn: play with the ring-disc model</title>
+<meta name="claude:search" content="An interactive model of a star being eclipsed by a tilted dusty disc with a central hole. Sliders set the disc geometry and speed, draggable points shape the transmission profile, and buttons solve or optimise the fit. Panels show the disc on the sky, the profile and the light curve with residuals and chi-square. Also called an exorings explorer or ring-system eclipse fitter.">
 <meta name="description" content="Interactive exorings model of the 2018 eclipse of ZTF18aboksfn: change the disc geometry and transmission profile, solve or optimise it, and compare with ZTF, ATLAS, Gaia and ASAS-SN photometry.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -18,13 +19,20 @@ header p{margin:2px 0;color:var(--muted);max-width:1100px}
 main{display:grid;grid-template-columns:330px 1fr;gap:14px;padding:10px 24px 24px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
 .panel h2{font:600 13px "IBM Plex Sans Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
-.ctl{display:grid;grid-template-columns:1fr 66px;gap:2px 8px;align-items:center;margin:6px 0}
-.ctl label{font-size:12.5px}
-.ctl input[type=range]{grid-column:1/3;width:100%;accent-color:var(--accent)}
-.ctl output{font:12px "IBM Plex Mono",monospace;text-align:right}
-select,button{font:13px "IBM Plex Sans",sans-serif}
-select{width:100%;padding:4px}
-button{border:1px solid var(--line);background:#f6f7fa;border-radius:6px;padding:6px 9px;cursor:pointer;margin:3px 3px 3px 0}
+.ctl{display:grid;grid-template-columns:1fr 70px;gap:0 8px;align-items:center;margin:4px 0}
+.ctl label{font-size:13px}
+.ctl output{font:12.5px "IBM Plex Mono",monospace;text-align:right}
+input[type=range]{grid-column:1/3;width:100%;height:34px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#d9dee7}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#d9dee7}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--accent);border:3px solid #fff}
+input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid #f2b880}
+input[type=number]{font-size:16px;padding:6px;border:1px solid var(--line);border-radius:6px}
+select,button{font:14px "IBM Plex Sans",sans-serif}
+select{width:100%;padding:8px;font-size:16px;border-radius:6px;border:1px solid var(--line);background:#fff}
+button{border:1px solid var(--line);background:#f6f7fa;border-radius:6px;padding:9px 12px;min-height:42px;cursor:pointer;margin:3px 3px 3px 0;touch-action:manipulation}
+.chk input{width:20px;height:20px}
 button:hover{background:#eef1f6}
 button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
 button.primary:hover{background:#934208}
@@ -38,12 +46,19 @@ button.primary:hover{background:#934208}
 .note{font-size:12px;color:var(--muted)}
 .right{display:flex;flex-direction:column;gap:14px;min-width:0}
 canvas{display:block;width:100%;border-radius:4px}
-#sky{background:#f4f1ea;cursor:crosshair}
-#prof{background:#fafbfc;cursor:ns-resize}
+#sky{background:#f4f1ea;touch-action:none}
+#prof{background:#fafbfc;cursor:ns-resize;touch-action:none}
 #lc{width:100%;height:470px}
 .hint{font-size:11.5px;color:var(--muted);margin-top:4px}
+.scrub{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin-top:6px;font-size:13px}
+.scrub output{font:12.5px "IBM Plex Mono",monospace;min-width:150px;text-align:right}
+.ctlcol{display:flex;flex-direction:column;gap:14px}
 footer{padding:0 24px 30px;color:var(--muted);font-size:12px;max-width:1200px}
-@media (max-width:900px){main{grid-template-columns:1fr}}
+/* the controls stay on screen while the page scrolls past the plots (desktop, iPad landscape and portrait) */
+@media (min-width:700px){.ctlcol{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:4px}}
+@media (max-width:1100px){main{grid-template-columns:300px minmax(0,1fr);padding:8px 12px 20px;gap:10px} header{padding:12px 12px 4px} .stats{min-width:0!important}}
+/* phones: one column, schematic pinned above the controls */
+@media (max-width:699px){main{grid-template-columns:1fr} .right{order:-1} #skypanel{position:sticky;top:0;z-index:5}}
 </style>
 </head>
 <body>
@@ -52,24 +67,25 @@ footer{padding:0 24px 30px;color:var(--muted);font-size:12px;max-width:1200px}
 <p>A tilted, azimuthally symmetric disc of dust (the <a href="https://github.com/mkenworthy/exorings">exorings</a> model of Kenworthy &amp; Mamajek 2015) passes in front of the star. Change the geometry and the transmission profile, let the page solve or optimise them, and compare the model with the photometry. The model is a line-by-line JavaScript port of exorings, checked against the Python fits (same &chi;&sup2; to 0.1%).</p>
 </header>
 <main>
-<div>
+<div class="ctlcol">
   <div class="panel">
     <h2>Start from</h2>
     <select id="preset"></select>
     <div class="desc" id="pdesc"></div>
     <div class="row"><button id="reset">Reset to this model</button></div>
   </div>
-  <div class="panel" style="margin-top:14px">
+  <div class="panel">
     <h2>Geometry</h2>
     <div id="geo"></div>
     <div class="hint">Times and sizes are in days of the star's motion; distances in au follow from the speed.</div>
   </div>
-  <div class="panel" style="margin-top:14px">
+  <div class="panel">
     <h2>Disc structure</h2>
     <div class="ctl"><label>Profile type</label><span></span>
       <select id="mode" style="grid-column:1/3"><option value="linear">smooth: T(r) linear between nodes</option><option value="step">rings: constant T in each annulus</option></select></div>
     <div class="ctl"><label>Number of nodes / annuli</label><output id="Kout"></output>
       <input type="range" id="K" min="1" max="64" step="1"></div>
+    <label class="chk"><input type="checkbox" id="autoK" checked> re-solve T(r) when the number changes</label>
     <div id="hole"></div>
     <div class="row">
       <button id="flat">Set all to</button><input id="flatv" type="number" min="0" max="1" step="0.05" value="0.05" style="width:64px">
@@ -77,7 +93,7 @@ footer{padding:0 24px 30px;color:var(--muted);font-size:12px;max-width:1200px}
     </div>
     <div class="hint">Drag the points in the T(r) panel to reshape the disc.</div>
   </div>
-  <div class="panel" style="margin-top:14px">
+  <div class="panel">
     <h2>Fit</h2>
     <div class="row">
       <button class="primary" id="solve" title="Best transmissions for the current geometry (bounded least squares, as in the Python fits)">Solve T(r)</button>
@@ -97,15 +113,19 @@ footer{padding:0 24px 30px;color:var(--muted);font-size:12px;max-width:1200px}
     </div>
     <div id="wwarn" class="warn"></div>
   </div>
-  <div class="panel">
+  <div class="panel" id="skypanel">
     <h2>The disc on the sky</h2>
     <canvas id="sky" width="1000" height="360"></canvas>
-    <div class="hint">Shading = opacity 1 &minus; T. Orange: the star's path (its width is the stellar diameter). Gold dot: the star at the time under the cursor in the light curve. Purple: the NEOWISE visit with the W2 brightening.</div>
+    <div class="scrub"><span>Star at</span><input type="range" id="tstar" min="58100" max="58350" step="0.01" value="58226.03" style="grid-column:auto"><output id="tstarout"></output></div>
+    <div class="scrub"><span>Zoom</span><input type="range" id="zoom" min="0" max="2.4" step="0.01" value="0" style="grid-column:auto"><output id="zoomout"></output></div>
+    <div class="scrub" style="grid-template-columns:auto 1fr"><span>Zoom centred on</span>
+      <select id="zc" style="width:auto"><option value="tmin">closest approach (follows the geometry)</option><option value="star">the star</option><option value="disc">the disc centre</option></select></div>
+    <div class="hint">Shading = opacity 1 &minus; T. Orange: the star's path (its width is the stellar diameter). Gold dot: the star at the time set by the slider, by dragging on this view, or by clicking/tapping the light curve. The zoom follows closest approach, the star or the disc centre, as chosen. Purple: the NEOWISE visit with the W2 brightening.</div>
   </div>
   <div class="panel">
     <h2>Transmission profile T(r)</h2>
     <canvas id="prof" width="1000" height="250"></canvas>
-    <div class="hint">Grey band: ring radii the star's path never crosses at an observed epoch (the data say nothing there). Green ticks: radii sampled by fitted points.</div>
+    <div class="hint">Horizontal axis: ring-plane radius in days of the star's motion; vertical: transmission T. Grey band: ring radii the star's path never crosses at an observed epoch (the data say nothing there). Green ticks: radii sampled by fitted points.</div>
   </div>
   <div class="panel">
     <h2>Light curve</h2>
@@ -310,7 +330,7 @@ const HOLE = [
 ];
 let S = {};                 // current model state
 let star = null, starU = null;
-let hoverT = null, optRunning = false;
+let hoverT = 58226.03, optRunning = false;
 
 function slider(host, p){
   const d = document.createElement("div"); d.className = "ctl";
@@ -319,7 +339,13 @@ function slider(host, p){
   const s = d.querySelector("input");
   if (p.log){ s.min = Math.log10(p.min); s.max = Math.log10(p.max); s.step = 0.001; }
   else { s.min = p.min; s.max = p.max; s.step = p.step; }
-  s.addEventListener("input", () => { S[p.k] = p.log ? Math.pow(10, +s.value) : +s.value; syncOut(p); update(); });
+  s.addEventListener("input", () => {
+    S[p.k] = p.log ? Math.pow(10, +s.value) : +s.value;
+    // the hole must lie inside the disc: push the other radius when they would cross
+    if (p.k === "R_out" && S.r_hole > S.R_out - 0.5){ S.r_hole = Math.max(0.02, S.R_out - 0.5); syncOut(HOLE[0]); }
+    if (p.k === "r_hole" && S.r_hole > S.R_out - 0.5){ S.R_out = Math.min(250, S.r_hole + 0.5); if (S.r_hole > S.R_out - 0.5) S.r_hole = S.R_out - 0.5; syncOut(PAR[4]); }
+    syncOut(p); update();
+  });
 }
 function syncOut(p){
   const v = S[p.k], o = document.getElementById("o_" + p.k), s = document.getElementById("s_" + p.k);
@@ -339,11 +365,12 @@ function loadPreset(j){
   syncAll(); update();
 }
 function resampleNodes(K){
-  const old = S.nodes, n = old.length, out = [];
+  const R = rings(), out = [];
   for (let k = 0; k < K; k++){
-    const x = (K === 1) ? 0 : k / (K - 1) * (n - 1);
-    const j = Math.min(Math.floor(x), n - 1), w = x - j;
-    out.push(j + 1 < n ? old[j] * (1 - w) + old[j + 1] * w : old[n - 1]);
+    const r = S.mode === "step" ? S.r_hole + (S.R_out - S.r_hole) * (k + 0.5) / K
+                                : (K === 1 ? (S.r_hole + S.R_out) / 2 : S.r_hole + (S.R_out - S.r_hole) * k / (K - 1));
+    let j = Engine.ringIndex(R.radii, Math.min(r, R.radii[R.radii.length - 1] - 1e-9));
+    out.push(j < 0 ? 1 : R.T[Math.max(j, 1)]);
   }
   S.nodes = out;
 }
@@ -371,15 +398,37 @@ function sampledRadii(){
 // ---------- drawing ----------
 const sky = document.getElementById("sky"), sctx = sky.getContext("2d");
 const XL = [58100, 58350];
+function fitCanvas(c, aspect){
+  // draw at the displayed size times the screen's pixel ratio, so text stays readable on an iPad or phone
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(320, Math.round((c.clientWidth || 800) * dpr));
+  const h = Math.round(w * aspect);
+  if (c.width !== w || c.height !== h){ c.width = w; c.height = h; }
+  return dpr;
+}
+function skyCentre(){
+  // horizontal (MJD) and vertical (sky offset) centre of the zoomed view
+  const mode = document.getElementById("zc").value;
+  if (mode === "star") return [hoverT, S.y];
+  if (mode === "disc") return [S.t0, 0];
+  return [Engine.tmin(S).t, S.y];
+}
+function skyView(){
+  const z = +document.getElementById("zoom").value, w = (XL[1] - XL[0]) / Math.pow(10, z);
+  if (z <= 0.001) return [XL[0], XL[1]];
+  const c = skyCentre()[0];
+  return [c - w / 2, c + w / 2];
+}
+function niceStep(span){ const raw = span / 5, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
 function drawSky(){
-  const W = sky.width, H = sky.height, img = sctx.createImageData(W, H);
-  const pxd = W / (XL[1] - XL[0]), yhalf = H / 2 / pxd;
+  const dpr = fitCanvas(sky, (sky.clientWidth < 600 ? 0.5 : 0.36)), FS = Math.round(13 * dpr);
+  const W = sky.width, H = sky.height, img = sctx.createImageData(W, H), V = skyView();
+  const pxd = W / (V[1] - V[0]), yhalf = H / 2 / pxd, yc = (+document.getElementById("zoom").value > 0.001) ? skyCentre()[1] : 0;
   const g = Engine.geomConsts(S.i, S.phi), R = rings();
   const bg = [244,241,234], rc = [158,27,27];
   for (let py = 0; py < H; py++){
-    const Ys = yhalf - (py + 0.5) / pxd;
+    const Ys = yc + yhalf - (py + 0.5) / pxd;
     for (let px = 0; px < W; px++){
-      const Xs = XL[0] + (px + 0.5) / pxd - S.t0;
+      const Xs = V[0] + (px + 0.5) / pxd - S.t0;
       const k = Engine.ringIndex(R.radii, Engine.ringRadius(g, Xs, Ys));
       const tau = k < 0 ? 0 : 1 - R.T[k], o = 4 * (py * W + px);
       img.data[o] = bg[0] + (rc[0] - bg[0]) * tau; img.data[o+1] = bg[1] + (rc[1] - bg[1]) * tau;
@@ -387,32 +436,48 @@ function drawSky(){
     }
   }
   sctx.putImageData(img, 0, 0);
-  const X = t => (t - XL[0]) * pxd, Y = y => H / 2 - y * pxd;
-  // W2 visit
+  const X = t => (t - V[0]) * pxd, Y = y => H / 2 - (y - yc) * pxd;
   if (document.getElementById("showW").checked){
     sctx.fillStyle = "rgba(106,61,154,0.16)"; sctx.fillRect(X(M.w2.t - M.w2.half), 0, 2 * M.w2.half * pxd, H);
     sctx.strokeStyle = "#6a3d9a"; sctx.setLineDash([8,6]); sctx.lineWidth = 2; sctx.beginPath(); sctx.moveTo(X(M.w2.t),0); sctx.lineTo(X(M.w2.t),H); sctx.stroke(); sctx.setLineDash([]);
   }
-  // star path (width = stellar diameter, at least 2 px)
   const ds = dstar();
-  sctx.fillStyle = "rgba(230,120,0,0.9)"; const hw = Math.max(ds * pxd, 2);
+  sctx.fillStyle = "rgba(230,120,0,0.55)"; const hw = Math.max(ds * pxd, 2);
   sctx.fillRect(0, Y(S.y) - hw / 2, W, hw);
-  // disc centre and closest approach
   const tm = Engine.tmin(S);
   sctx.strokeStyle = "#333"; sctx.lineWidth = 2; sctx.beginPath(); sctx.moveTo(X(S.t0) - 8, Y(0)); sctx.lineTo(X(S.t0) + 8, Y(0)); sctx.moveTo(X(S.t0), Y(0) - 8); sctx.lineTo(X(S.t0), Y(0) + 8); sctx.stroke();
-  sctx.fillStyle = "#fff"; sctx.strokeStyle = "#c0392b"; sctx.lineWidth = 2.5; sctx.beginPath(); sctx.arc(X(tm.t), Y(S.y), 7, 0, 2 * Math.PI); sctx.fill(); sctx.stroke();
-  if (hoverT !== null){ sctx.fillStyle = "gold"; sctx.strokeStyle = "#000"; sctx.lineWidth = 2; sctx.beginPath(); sctx.arc(X(hoverT), Y(S.y), 9, 0, 2 * Math.PI); sctx.fill(); sctx.stroke(); }
-  // axes labels
-  sctx.fillStyle = "#17202e"; sctx.font = "17px IBM Plex Sans, sans-serif";
-  for (let t = 58100; t <= 58350; t += 50){ sctx.fillText(String(t), X(t) + 4, H - 8); sctx.fillRect(X(t), H - 34, 1.5, 34); }
-  sctx.fillText(`\u00b1${yhalf.toFixed(0)} d vertical`, 8, 22);
-  sctx.fillText("\u25cb closest approach   + disc centre", W - 330, 22);
+  sctx.fillStyle = "#fff"; sctx.strokeStyle = "#c0392b"; sctx.lineWidth = 2.5; sctx.beginPath(); sctx.arc(X(tm.t), Y(S.y), 5 * dpr, 0, 2 * Math.PI); sctx.fill(); sctx.stroke();
+  // the star: true size, with a ring around it when it is too small to see
+  const rpx = ds / 2 * pxd;
+  sctx.fillStyle = "gold"; sctx.strokeStyle = "#000"; sctx.lineWidth = 1.5;
+  sctx.beginPath(); sctx.arc(X(hoverT), Y(S.y), Math.max(rpx, 2.5), 0, 2 * Math.PI); sctx.fill(); sctx.stroke();
+  if (rpx < 8){ sctx.setLineDash([4,3]); sctx.beginPath(); sctx.arc(X(hoverT), Y(S.y), 9 * dpr, 0, 2 * Math.PI); sctx.stroke(); sctx.setLineDash([]); }
+  if (hoverT < V[0] || hoverT > V[1]){
+    const left = hoverT < V[0], xe = left ? 1.2 * FS : W - 1.2 * FS, ye = Math.min(Math.max(Y(S.y), 2 * FS), H - 2.5 * FS);
+    sctx.fillStyle = "gold"; sctx.strokeStyle = "#000"; sctx.lineWidth = 1.5; sctx.beginPath();
+    sctx.moveTo(xe + (left ? -0.8 : 0.8) * FS, ye); sctx.lineTo(xe + (left ? 0.5 : -0.5) * FS, ye - 0.7 * FS); sctx.lineTo(xe + (left ? 0.5 : -0.5) * FS, ye + 0.7 * FS); sctx.closePath(); sctx.fill(); sctx.stroke();
+  }
+  sctx.fillStyle = "#17202e"; sctx.font = FS + "px IBM Plex Sans, sans-serif";
+  const st = niceStep(V[1] - V[0]);
+  for (let tt = Math.ceil(V[0] / st) * st; tt <= V[1]; tt += st){ if (X(tt) > W - 4.5 * FS) continue; sctx.fillText(st < 1 ? tt.toFixed(1) : String(Math.round(tt)), X(tt) + 4, H - 0.5 * FS); sctx.fillRect(X(tt), H - 1.8 * FS, 1.5, 1.8 * FS); }
+  sctx.fillText(`${(V[1] - V[0]).toFixed(V[1] - V[0] < 10 ? 1 : 0)} d wide \u00d7 ${(2 * yhalf).toFixed(yhalf < 5 ? 1 : 0)} d tall`, 8, 1.4 * FS);
+  sctx.textAlign = "right"; sctx.fillText("\u25cb closest approach   + disc centre   \u25cf star (true size)", W - 8, 1.4 * FS); sctx.textAlign = "left";
+  const fl = Engine.flux([hoverT], S, R, getStar(), ds)[0];
+  document.getElementById("tstarout").textContent = `MJD ${hoverT.toFixed(2)}: flux ${fl.toFixed(3)}`;
+  document.getElementById("zoomout").textContent = `${(V[1] - V[0]).toFixed(V[1] - V[0] < 10 ? 1 : 0)} d wide`;
 }
+function setStar(tt){ hoverT = Math.min(Math.max(tt, XL[0]), XL[1]); document.getElementById("tstar").value = hoverT; drawSky(); }
+let skyDrag = false;
+function skyPos(ev){ const b = sky.getBoundingClientRect(), V = skyView(); return V[0] + (ev.clientX - b.left) / b.width * (V[1] - V[0]); }
+sky.addEventListener("pointerdown", ev => { skyDrag = true; sky.setPointerCapture(ev.pointerId); setStar(skyPos(ev)); });
+sky.addEventListener("pointermove", ev => { if (skyDrag) setStar(skyPos(ev)); });
+sky.addEventListener("pointerup", () => { skyDrag = false; });
 
 const prof = document.getElementById("prof"), pctx = prof.getContext("2d");
 let profGeom = null, dragging = null;
 function drawProfile(){
-  const W = prof.width, H = prof.height, pad = {l:56, r:16, t:12, b:36};
+  const dpr = fitCanvas(prof, (prof.clientWidth < 600 ? 0.42 : 0.25)), FS = Math.round(12 * dpr);
+  const W = prof.width, H = prof.height, pad = {l:3.4 * FS, r:FS, t:FS, b:2.4 * FS};
   const rmax = S.R_out * 1.04, X = r => pad.l + r / rmax * (W - pad.l - pad.r), Y = T => pad.t + (1 - T) * (H - pad.t - pad.b);
   profGeom = {X, Y, pad, W, H, rmax};
   pctx.clearRect(0, 0, W, H);
@@ -426,14 +491,14 @@ function drawProfile(){
     if (!near && r <= S.R_out) pctx.fillRect(px, pad.t, 2, H - pad.t - pad.b);
   }
   pctx.strokeStyle = "#1f7a3a"; pctx.lineWidth = 2;
-  for (const q of rs) if (q <= rmax){ pctx.beginPath(); pctx.moveTo(X(q), H - pad.b); pctx.lineTo(X(q), H - pad.b - 10); pctx.stroke(); }
+  for (const q of rs) if (q <= rmax){ pctx.beginPath(); pctx.moveTo(X(q), H - pad.b); pctx.lineTo(X(q), H - pad.b - 0.7 * FS); pctx.stroke(); }
   // axes
   pctx.strokeStyle = "#9aa3b2"; pctx.lineWidth = 1.5; pctx.strokeRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
-  pctx.fillStyle = "#17202e"; pctx.font = "16px IBM Plex Sans, sans-serif";
-  for (const T of [0, 0.5, 1]) pctx.fillText(T.toFixed(1), 14, Y(T) + 6);
+  pctx.fillStyle = "#17202e"; pctx.font = FS + "px IBM Plex Sans, sans-serif";
+  for (const T of [0, 0.5, 1]) pctx.fillText(T.toFixed(1), 0.8 * FS, Y(T) + 0.4 * FS);
   const tick = rmax > 120 ? 25 : (rmax > 50 ? 10 : 5);
-  for (let r = 0; r <= rmax; r += tick) pctx.fillText(String(r), X(r) - 10, H - 10);
-  pctx.textAlign = "right"; pctx.fillText("ring-plane radius [days of motion] →", W - pad.r - 8, pad.t + 20); pctx.textAlign = "left";
+  for (let r = 0; r <= rmax; r += tick) pctx.fillText(String(r), X(r) - 0.6 * FS, H - 0.7 * FS);
+  pctx.textAlign = "right"; pctx.fillText("ring-plane radius [days of motion] →", W - pad.r - 8, pad.t + 1.4 * FS); pctx.textAlign = "left";
   // thin-ring profile
   pctx.strokeStyle = "#9e1b1b"; pctx.lineWidth = 2.5; pctx.beginPath();
   pctx.moveTo(X(0), Y(R.T[0])); pctx.lineTo(X(R.radii[0]), Y(R.T[0]));
@@ -442,7 +507,7 @@ function drawProfile(){
   // node handles
   const pts = nodePositions();
   pctx.fillStyle = "#fff"; pctx.strokeStyle = "#b0500a"; pctx.lineWidth = 2.5;
-  for (const p of pts){ pctx.beginPath(); pctx.arc(X(p.r), Y(p.T), p.hole ? 9 : 7, 0, 2 * Math.PI); pctx.fill(); pctx.stroke(); }
+  for (const p of pts){ pctx.beginPath(); pctx.arc(X(p.r), Y(p.T), (p.hole ? 7 : 5.5) * dpr, 0, 2 * Math.PI); pctx.fill(); pctx.stroke(); }
 }
 function nodePositions(){
   const K = S.nodes.length, pts = [{r: S.r_hole / 2, T: S.T_hole, hole: true, j: -1}];
@@ -461,7 +526,7 @@ function profEvent(ev){
 prof.addEventListener("pointerdown", ev => {
   const p = profEvent(ev), G = profGeom; let best = null, bd = 1e9;
   for (const q of nodePositions()){ const d = Math.abs(G.X(q.r) - p.x); if (d < bd){ bd = d; best = q; } }
-  if (best && bd < 40){ dragging = best; prof.setPointerCapture(ev.pointerId); moveNode(p); }
+  if (best && bd < 30 * Math.min(window.devicePixelRatio || 1, 2)){ dragging = best; prof.setPointerCapture(ev.pointerId); moveNode(p); }
 });
 prof.addEventListener("pointermove", ev => { if (dragging) moveNode(profEvent(ev)); });
 prof.addEventListener("pointerup", () => { dragging = null; });
@@ -513,10 +578,9 @@ function drawLC(ev){
   const R = rings(), mg = Engine.flux(TG, S, R, getStar(), dstar());
   const tr = lcTraces(ev, mg), lay = lcLayout();
   if (!lcReady){
-    Plotly.newPlot("lc", tr, lay, {responsive:true, displaylogo:false});
+    Plotly.newPlot("lc", tr, lay, {responsive:true, displaylogo:false, scrollZoom:false, modeBarButtonsToRemove:["lasso2d","select2d"]});
     const el = document.getElementById("lc");
-    el.on("plotly_hover", e => { hoverT = e.points[0].x; drawSky(); });
-    el.on("plotly_unhover", () => { hoverT = null; drawSky(); });
+    el.on("plotly_click", e => setStar(e.points[0].x));
     lcReady = true;
   } else Plotly.react("lc", tr, lay);
 }
@@ -621,11 +685,19 @@ DATA.presets.forEach((p, j) => { const o = document.createElement("option"); o.v
 sel.onchange = () => loadPreset(+sel.value);
 document.getElementById("reset").onclick = () => loadPreset(+sel.value);
 document.getElementById("mode").onchange = e => { S.mode = e.target.value; update(); };
-document.getElementById("K").oninput = e => { resampleNodes(+e.target.value); document.getElementById("Kout").textContent = S.nodes.length; update(); };
+let kTimer = null;
+document.getElementById("K").oninput = e => {
+  resampleNodes(+e.target.value); document.getElementById("Kout").textContent = S.nodes.length; update();
+  if (document.getElementById("autoK").checked){ clearTimeout(kTimer); kTimer = setTimeout(() => { const s = solveT(); S.T_hole = s.x[0]; S.nodes = s.x.slice(1); update(); }, 150); }
+};
+document.getElementById("tstar").oninput = e => setStar(+e.target.value);
+document.getElementById("zoom").oninput = () => drawSky();
+document.getElementById("zc").onchange = () => drawSky();
 document.getElementById("flat").onclick = () => { const v = Math.min(1, Math.max(0, +document.getElementById("flatv").value)); S.nodes = S.nodes.map(() => v); update(); };
 document.getElementById("invert").onclick = () => { S.nodes = S.nodes.map(v => 1 - v); update(); };
 for (const id of ["useA", "showN", "showF", "showW"]) document.getElementById(id).onchange = update;
 document.getElementById("bdil").textContent = F.b_dil.toFixed(3);
+window.addEventListener("resize", () => update());
 loadPreset(0);
 </script>
 </body>
